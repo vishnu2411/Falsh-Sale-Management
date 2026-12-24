@@ -1,6 +1,7 @@
 package com.flashsale.inventory;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 
 import com.flashsale.common.UserTokens;
 import com.flashsale.inventory.Reservations.Outcome;
@@ -16,6 +17,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.Callable;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executors;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.AfterEach;
@@ -25,6 +27,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /** The background sweep is slowed to once an hour here, so that each test decides when expiry runs. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
@@ -43,6 +46,8 @@ class ReservationTest {
     Reservations reservations;
     @Autowired
     ReservationExpiry expiry;
+    @Autowired
+    TransactionTemplate transactions;
     ApiClient api;
     final ProductKey product = new ProductKey("s1", "p-" + UUID.randomUUID());
 
@@ -223,8 +228,9 @@ class ReservationTest {
         assertThat(Contracts.problems("reservation-released", events("inventory.reservations.v1").getFirst())).isEmpty();
     }
 
+    /** A paid order may take expired units back, so confirm can win even after expiry. Release never can. */
     @Test
-    void confirmAndExpiryAtTheSameMomentHaveOneWinner() throws Exception {
+    void confirmReleaseAndExpiryAtTheSameMomentHaveOneResult() throws Exception {
         for (int round = 0; round < 30; round++) {
             seeder.seed(product, 1);
             var id = held(1);
@@ -232,12 +238,81 @@ class ReservationTest {
 
             var results = atOnce(List.<Callable<Boolean>>of(
                     () -> reservations.confirm(id, "o1") == Outcome.DONE,
-                    () -> reservations.expire(product, 100) == 1,
-                    () -> reservations.release(id, "o1", "payment_failed") == Outcome.DONE));
+                    () -> reservations.release(id, "o1", "payment_failed") == Outcome.DONE,
+                    () -> reservations.expire(product, 100) == 1));
 
-            assertThat(results).containsOnlyOnce(true);
+            assertThat(results.subList(0, 2)).containsOnlyOnce(true);
             assertStock(results.getFirst() ? 0 : 1, 0, results.getFirst() ? 1 : 0);
         }
+    }
+
+    @Test
+    void aPaidOrderTakesExpiredUnitsBackOnlyIfSomeAreLeft() {
+        seeder.seed(product, 2);
+        var first = held(2);
+        makeOverdue();
+        expiry.sweep();
+        assertThat(reservations.confirm(first, "o1")).isEqualTo(Outcome.DONE);
+        assertThat(reservations.confirm(first, "o1")).isEqualTo(Outcome.ALREADY_DONE);
+        assertStock(0, 0, 2);
+
+        seeder.seed(product, 2);
+        var second = held(2);
+        makeOverdue();
+        expiry.sweep();
+        held(1);
+        assertThat(reservations.confirm(second, "o2")).isEqualTo(Outcome.REJECTED);
+        assertStock(1, 1, 0);
+    }
+
+    ApiClient.Response startCheckout(Object id, String user) {
+        return api.post("/internal/reservations/" + id + "/checkout", "", "Authorization", "Bearer " + tokens.issue(user));
+    }
+
+    Instant expiresAt(UUID id) {
+        return jdbc.sql("SELECT expires_at FROM reservation WHERE id = ?").param(id)
+                .query((row, n) -> row.getTimestamp(1).toInstant()).single();
+    }
+
+    @Test
+    void startingCheckoutExtendsTheOwnersHoldOnce() {
+        seeder.seed(product, 5);
+        var id = held(2);
+        jdbc.sql("UPDATE reservation SET expires_at = now() + interval '1 second' WHERE id = ?").param(id).update();
+
+        assertThat(startCheckout(id, "someone-else").status()).isEqualTo(404);
+        assertThat(startCheckout(UUID.randomUUID(), "u1").status()).isEqualTo(404);
+        assertThat(expiresAt(id)).isBefore(Instant.now().plusSeconds(5));
+        var started = startCheckout(id, "u1");
+        assertThat(started.status()).isEqualTo(200);
+        assertThat(started.body().path("qty").asInt()).isEqualTo(2);
+        var extended = expiresAt(id);
+        assertThat(extended).isAfter(Instant.now().plusSeconds(60));
+        assertThat(startCheckout(id, "u1").status()).isEqualTo(200);
+        assertThat(expiresAt(id)).isEqualTo(extended);
+
+        makeOverdue();
+        assertThat(startCheckout(id, "u1").status()).isEqualTo(409);
+    }
+
+    /** The sweep has already chosen the reservation when the checkout that extends it commits. */
+    @Test
+    void theSweepLeavesAReservationThatWasExtendedWhileItWaited() throws Exception {
+        seeder.seed(product, 1);
+        var id = held(1);
+        makeOverdue();
+        var swept = new CompletableFuture<Integer>();
+
+        transactions.executeWithoutResult(status -> {
+            jdbc.sql("UPDATE reservation SET expires_at = now() + interval '1 minute' WHERE id = ?").param(id).update();
+            Thread.startVirtualThread(() -> swept.complete(reservations.expire(product, 100)));
+            await().until(() -> jdbc.sql(
+                    "SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND query LIKE '%EXPIRED%'")
+                    .query(Integer.class).single() > 0);
+        });
+
+        assertThat(swept.get()).isZero();
+        assertStock(0, 1, 0);
     }
 
     @Test

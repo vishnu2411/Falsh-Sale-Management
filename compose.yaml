@@ -52,10 +52,17 @@ services:
 
   checkout:
     <<: *service
+    mem_limit: 2g
     build: {context: ., args: {SERVICE: checkout-service}}
     environment:
       <<: *service-env
+      DATABASE_URL: jdbc:postgresql://postgres:5432/checkout
+      DATABASE_USER: checkout
+      DATABASE_PASSWORD: ${CHECKOUT_DB_PASSWORD:?}
+      INVENTORY_URL: http://inventory:8080
       PAYMENT_WEBHOOK_SECRET: ${PAYMENT_WEBHOOK_SECRET:?}
+      PAYMENT_DECLINED_SHARE: ${PAYMENT_DECLINED_SHARE:-0.05}
+    depends_on: {postgres: {condition: service_healthy}}
 
   notifications:
     <<: *service

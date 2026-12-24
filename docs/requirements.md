@@ -29,10 +29,10 @@ These are our assumptions until the organisers say otherwise.
 | Not stated | We assume |
 | --- | --- |
 | How tests send the user token | `Authorization: Bearer <token>` |
-| The webhook's JSON body | We define it in the OpenAPI file |
+| The webhook's JSON body | `order_id` and `status`. We accept common words for success and failure |
 | Who sends webhooks during tests | Both work: our mock provider pays automatically, and any correctly signed webhook is accepted |
 | Whether `users` in setup is a count | It is a count |
 | Calling setup twice for one product | Resets the stock and cancels old reservations |
 | Whether reserve and checkout succeed with 200 or 201 | 201 |
-| How long a reservation is held | 2 minutes. `RESERVATION_TTL` changes it |
+| How long a reservation is held | 2 minutes. Starting checkout makes sure at least 90 seconds are left. `RESERVATION_TTL` changes the first |
 | How long the deployment must stay up | Unknown |

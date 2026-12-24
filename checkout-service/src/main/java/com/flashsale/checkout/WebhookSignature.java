@@ -44,6 +44,12 @@ class WebhookSignature {
         }
     }
 
+    /** The header a sender adds. Only the mock provider sends webhooks. */
+    String header(byte[] body) {
+        var now = String.valueOf(clock.instant().getEpochSecond());
+        return "t=" + now + ",v1=" + HexFormat.of().formatHex(sign(now, body));
+    }
+
     private byte[] sign(String timestamp, byte[] body) {
         try {
             // A Mac is not safe to share between threads, so each check makes its own.

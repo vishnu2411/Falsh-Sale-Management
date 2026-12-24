@@ -5,6 +5,6 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /** Explained in application.yml. */
 @ConfigurationProperties("flashsale.reservations")
-record ReservationProperties(Duration ttl, int maxBatch, int maxWaiting, int maxConcurrentBatches,
+record ReservationProperties(Duration ttl, Duration paymentHold, int maxBatch, int maxWaiting, int maxConcurrentBatches,
                              Duration expiryInterval) {
 }

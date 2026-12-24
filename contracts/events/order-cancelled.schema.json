@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "OrderCancelled",
-  "description": "An order ended without a sale.",
+  "description": "An order ended without a sale. If a payment arrives after that, a second event says it was refunded.",
   "type": "object",
   "required": [
     "event_id",

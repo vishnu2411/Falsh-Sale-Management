@@ -56,6 +56,13 @@ class StockTable {
                 WHERE store_id = :storeId AND product_id = :productId""", product, units).orElseThrow();
     }
 
+    /** Sells units that nobody holds, if enough are left. */
+    Optional<Counts> sellAvailable(ProductKey product, int units) {
+        return change("""
+                UPDATE stock SET available = available - :units, sold = sold + :units, version = version + 1
+                WHERE store_id = :storeId AND product_id = :productId AND available >= :units""", product, units);
+    }
+
     Counts putBackHeld(ProductKey product, int units) {
         return change("""
                 UPDATE stock SET held = held - :units, available = available + :units, version = version + 1

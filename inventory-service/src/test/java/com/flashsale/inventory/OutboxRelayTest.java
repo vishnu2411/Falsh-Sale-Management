@@ -14,6 +14,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
@@ -23,6 +24,7 @@ import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.kafka.core.KafkaTemplate;
 import org.testcontainers.DockerClientFactory;
 import org.testcontainers.kafka.KafkaContainer;
 import org.testcontainers.postgresql.PostgreSQLContainer;
@@ -45,6 +47,8 @@ class OutboxRelayTest {
     JsonMapper json;
     @Autowired
     KafkaContainer kafka;
+    @Autowired
+    KafkaTemplate<String, String> template;
     @Autowired
     PostgreSQLContainer postgres;
 
@@ -138,5 +142,40 @@ class OutboxRelayTest {
             assertThat(newest).isEqualTo(jdbc.sql("SELECT version FROM stock WHERE store_id || ':' || product_id = ?")
                     .param(key).query(Long.class).single());
         }
+    }
+
+    void command(String type, ProductKey product, Object reservation, String order, String more) {
+        var event = """
+                {"event_id":"%s","type":"%s","schema_version":1,"occurred_at":"2026-12-24T14:30:00Z","correlation_id":"c",
+                 "key":"%s","data":{"store_id":"%s","product_id":"%s","reservation_id":"%s","order_id":"%s","qty":1%s}}"""
+                .formatted(UUID.randomUUID(), type, product.eventKey(), product.storeId(), product.productId(), reservation, order, more);
+        assertThat(Contracts.problems(type.equals("ConfirmReservation") ? "confirm-reservation" : "release-reservation", event)).isEmpty();
+        template.send(Topics.COMMANDS, product.eventKey(), event);
+    }
+
+    @Test
+    void doesWhatCheckoutAsksOnceAndAnswers() {
+        var product = new ProductKey("commands", "p");
+        seeder.seed(product, 3);
+        var ids = reservations.reserve(product, List.of(new Request("u", 1), new Request("u", 1), new Request("u", 1)))
+                .stream().map(held -> held.orElseThrow().id()).toList();
+
+        for (int i = 0; i < 2; i++) {
+            command("ConfirmReservation", product, ids.get(0), "o0", "");
+            command("ReleaseReservation", product, ids.get(1), "o1", ",\"reason\":\"payment_failed\"");
+        }
+        command("ConfirmReservation", product, ids.get(1), "o1", "");
+        command("ConfirmReservation", product, UUID.randomUUID(), "o2", "");
+
+        await().atMost(SOON).untilAsserted(() -> assertThat(KafkaTestContainer.read(kafka, Topics.RESERVATIONS).stream()
+                .filter(message -> product.eventKey().equals(message.key())).map(ConsumerRecord::value).map(json::readTree)
+                .map(event -> {
+                    var type = event.get("type").asString();
+                    assertThat(Contracts.problems(type.replaceAll("(?<=.)([A-Z])", "-$1").toLowerCase(), event.toString())).isEmpty();
+                    return type + " " + event.at("/data/order_id").asString() + " " + event.at("/data/reason").asString();
+                })).containsExactly("ReservationConfirmed o0 ", "ReservationReleased o1 payment_failed",
+                        "ReservationConfirmRejected o1 released", "ReservationConfirmRejected o2 not_found"));
+        assertThat(jdbc.sql("SELECT available || '/' || held || '/' || sold FROM stock WHERE store_id = 'commands'")
+                .query(String.class).single()).isEqualTo("1/1/1");
     }
 }

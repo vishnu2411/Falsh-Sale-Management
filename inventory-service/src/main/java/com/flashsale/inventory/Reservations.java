@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import com.flashsale.common.ApiException;
 import com.flashsale.common.Outbox;
 import com.flashsale.common.Topics;
+import com.flashsale.inventory.StockTable.Counts;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -27,6 +28,9 @@ class Reservations {
     }
 
     record Held(UUID id, Instant expiresAt) {
+    }
+
+    record Details(UUID reservationId, String storeId, String productId, int qty, boolean open) {
     }
 
     /** What a confirm or release did. ALREADY_DONE is a repeat of the same call and is as good as DONE. */
@@ -133,14 +137,69 @@ class Reservations {
         return results;
     }
 
-    /** Turns held units into sold ones. A reservation past its expiry can still be confirmed until it is swept. */
+    /**
+     * Keeps the stock held for longer because its owner has started to pay. This happens once per reservation, so
+     * nobody can hold stock forever by checking out again and again.
+     *
+     * <p>It locks only the reservation, never the stock row, so it cannot deadlock with the other methods.
+     *
+     * @return empty if the reservation has ended
+     */
+    @Transactional
+    public Optional<Details> startCheckout(UUID id, String userId) {
+        jdbc.sql("""
+                        UPDATE reservation
+                        SET expires_at = greatest(expires_at, now() + :holdMillis * interval '1 millisecond'),
+                            checkout_at = now()
+                        WHERE id = :id AND user_id = :userId AND status = 'HELD' AND expires_at > now()
+                          AND checkout_at IS NULL
+                        """)
+                .param("holdMillis", properties.paymentHold().toMillis()).param("id", id).param("userId", userId)
+                .update();
+        var found = jdbc.sql("""
+                        SELECT id AS reservation_id, store_id, product_id, qty, status = 'HELD' AND expires_at > now() AS open
+                        FROM reservation WHERE id = :id AND user_id = :userId
+                        """)
+                .param("id", id).param("userId", userId).query(Details.class).optional()
+                .orElseThrow(() -> ApiException.notFound("Reservation"));
+        return found.open() ? Optional.of(found) : Optional.empty();
+    }
+
+    /**
+     * Turns held units into sold ones. The customer has paid, so if the reservation expired first, this takes the
+     * units from what is left. Only when there are not enough is it rejected.
+     */
     @Transactional
     public Outcome confirm(UUID id, String orderId) {
-        return end(id, "CONFIRMED", orderId, row -> {
-            stock.announce(row.product(), stock.sellHeld(row.product(), row.qty()), "confirmed");
-            outbox.add(Topics.RESERVATIONS, row.product().eventKey(), "ReservationConfirmed", 1,
-                    new Confirmed(row.storeId(), row.productId(), id, orderId, row.qty()));
-        });
+        var outcome = end(id, "CONFIRMED", orderId, row -> announceSale(row, orderId, stock.sellHeld(row.product(), row.qty())));
+        return outcome == Outcome.REJECTED && retake(id, orderId) ? Outcome.DONE : outcome;
+    }
+
+    /** Runs after end(), which has locked the stock row, so nothing here can change underneath us. */
+    private boolean retake(UUID id, String orderId) {
+        var row = find(id).filter(it -> it.status().equals("EXPIRED")).orElse(null);
+        if (row == null) {
+            return false;
+        }
+        var counts = stock.sellAvailable(row.product(), row.qty());
+        if (counts.isEmpty()) {
+            return false;
+        }
+        jdbc.sql("UPDATE reservation SET status = 'CONFIRMED', order_id = :orderId, ended_at = now() WHERE id = :id")
+                .param("orderId", orderId).param("id", id).update();
+        announceSale(row, orderId, counts.get());
+        return true;
+    }
+
+    private void announceSale(Row row, String orderId, Counts counts) {
+        stock.announce(row.product(), counts, "confirmed");
+        outbox.add(Topics.RESERVATIONS, row.product().eventKey(), "ReservationConfirmed", 1,
+                new Confirmed(row.storeId(), row.productId(), row.id(), orderId, row.qty()));
+    }
+
+    /** HELD, CONFIRMED, RELEASED or EXPIRED. Empty if there is no such reservation. */
+    Optional<String> status(UUID id) {
+        return find(id).map(Row::status);
     }
 
     /** Puts held units back on sale because the order did not go through. */
@@ -195,7 +254,9 @@ class Reservations {
         stock.lock(product);
         var expired = jdbc.sql("""
                         UPDATE reservation SET status = 'EXPIRED', ended_at = now()
-                        WHERE status = 'HELD' AND id IN (
+                        -- The time is checked twice. A checkout may extend a reservation after the inner query
+                        -- chose it, and PostgreSQL then checks only the outer conditions again.
+                        WHERE status = 'HELD' AND expires_at <= now() AND id IN (
                             SELECT id FROM reservation
                             WHERE store_id = :storeId AND product_id = :productId
                               AND status = 'HELD' AND expires_at <= now()

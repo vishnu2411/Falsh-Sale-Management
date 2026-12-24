@@ -19,9 +19,9 @@ public class ApiException extends RuntimeException {
         return new ApiException(HttpStatus.NOT_FOUND, "not_found", what + " not found");
     }
 
-    public static ApiException notBuiltYet(String what, int phase) {
-        return new ApiException(HttpStatus.NOT_IMPLEMENTED, "not_implemented",
-                "The request is valid, but " + what + " arrives in phase " + phase);
+    /** Another service did not answer. Only for requests that are safe to send again. */
+    public static ApiException unavailable(String what) {
+        return new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "unavailable", what + " is not answering. Try again shortly");
     }
 
     /** Only for requests that changed nothing, because the caller is told to send the request again. */

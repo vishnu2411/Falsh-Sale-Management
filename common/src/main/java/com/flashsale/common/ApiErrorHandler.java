@@ -24,7 +24,7 @@ class ApiErrorHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler
     ResponseEntity<ApiError> handle(ApiException e) {
         var response = ResponseEntity.status(e.status());
-        if (e.status() == HttpStatus.TOO_MANY_REQUESTS) {
+        if (e.status() == HttpStatus.TOO_MANY_REQUESTS || e.status() == HttpStatus.SERVICE_UNAVAILABLE) {
             response.header(HttpHeaders.RETRY_AFTER, "1");
         }
         return response.body(ApiError.of(e.code(), e.getMessage()));
@@ -32,6 +32,11 @@ class ApiErrorHandler extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler
     ResponseEntity<ApiError> handle(Exception e) {
+        if (EventErrors.isOutage(e)) {
+            // The database is down or has no free connection. That passes, so tell the caller to try again.
+            log.warn("The database is not available: {}", e.toString());
+            return handle(ApiException.unavailable("The database"));
+        }
         log.error("Unexpected failure", e);
         return ResponseEntity.internalServerError()
                 .body(ApiError.of("internal_error", "Something went wrong. Quote the correlation ID when reporting it"));

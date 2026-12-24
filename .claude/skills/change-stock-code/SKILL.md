@@ -11,9 +11,10 @@ One mistake here oversells, so follow this every time.
 
 - Take stock with one conditional update that checks the quantity in its `WHERE` clause. Never read the stock and then write it back.
 - Treat zero rows updated as "sold out" or "someone else got there first", never as an error to retry blindly.
-- A reservation leaves `HELD` once: to `CONFIRMED`, `RELEASED` or `EXPIRED`. Every transition checks the current state in its `WHERE` clause and changes the stock counts in the same transaction.
+- A reservation leaves `HELD` once: to `CONFIRMED`, `RELEASED` or `EXPIRED`. The one exception is a paid order, which may turn `EXPIRED` into `CONFIRMED` if it can take the units again. Every transition checks the current state in its `WHERE` clause and changes the stock counts in the same transaction.
 - Write the outbox event in that same transaction.
 - Lock rows in one fixed order (stock row, then reservation) so transactions cannot deadlock.
+- An `UPDATE` that waited for a lock rechecks only its outer `WHERE`, not a subquery. Repeat every condition that matters in the outer one.
 - Use the database clock for expiry, not each service's clock.
 - Do no network calls while a transaction is open.
 - Redis may reject a request early. It may never approve one.

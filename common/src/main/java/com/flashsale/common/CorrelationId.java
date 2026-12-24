@@ -17,4 +17,9 @@ public final class CorrelationId {
         var id = MDC.get(LOG_KEY);
         return id != null ? id : UUID.randomUUID().toString();
     }
+
+    /** Continues the work of an earlier request, such as one that an event came from. Close it when done. */
+    public static MDC.MDCCloseable use(String id) {
+        return MDC.putCloseable(LOG_KEY, id);
+    }
 }

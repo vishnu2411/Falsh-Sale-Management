@@ -7,6 +7,11 @@ spring:
     url: ${DATABASE_URL}
     username: ${DATABASE_USER}
     password: ${DATABASE_PASSWORD}
+  kafka:
+    consumer:
+      group-id: inventory
+    listener:
+      concurrency: 3
 flashsale:
   outbox:
     enabled: true
@@ -15,6 +20,8 @@ flashsale:
   reservations:
     # How long a buyer has to check out before the units go back on sale.
     ttl: ${RESERVATION_TTL:2m}
+    # How long stock stays held once checkout starts. Must be longer than checkout waits for a payment.
+    payment-hold: ${PAYMENT_HOLD:90s}
     # Reservations for one product that are saved in one transaction. 1 turns grouping off.
     max-batch: ${RESERVATION_MAX_BATCH:200}
     # Requests waiting for the database. Beyond this, callers get 429.
