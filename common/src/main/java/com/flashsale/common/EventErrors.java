@@ -1,5 +1,6 @@
 package com.flashsale.common;
 
+import io.micrometer.core.instrument.Metrics;
 import org.apache.kafka.common.TopicPartition;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -43,6 +44,7 @@ public final class EventErrors {
 
     static DefaultErrorHandler handler(KafkaOperations<?, ?> kafka, String group) {
         var deadLetters = new DeadLetterPublishingRecoverer(kafka, (message, error) -> {
+            Metrics.counter("flashsale.dead.letters", "group", group).increment();
             log.error("Moved an event from {}-{}@{} to the dead-letter topic", message.topic(), message.partition(),
                     message.offset(), error);
             return new TopicPartition(Topics.deadLetters(group), 0);

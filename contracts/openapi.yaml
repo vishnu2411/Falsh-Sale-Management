@@ -41,7 +41,7 @@ paths:
           description: The store's products
           headers:
             X-Cache:
-              description: Where the list came from. `stale` means the database is down and this is the last known list
+              description: Where the list came from. `stale` means the database cannot answer and this is the last known list
               schema: {type: string, enum: [hit, miss, stale]}
             X-Correlation-ID: {$ref: '#/components/headers/CorrelationId'}
           content:

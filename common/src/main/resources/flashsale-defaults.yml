@@ -14,9 +14,10 @@ spring:
   data:
     redis:
       host: ${REDIS_HOST:localhost}
-      # Redis only saves work, so waiting long for it would defeat the point.
+      # Redis only saves work, so waiting long for it would defeat the point. Much shorter, and a busy moment on the
+      # server looks like an outage.
       connect-timeout: 500ms
-      timeout: 200ms
+      timeout: 500ms
       repositories:
         enabled: false
   kafka:
@@ -59,12 +60,21 @@ management:
   endpoints:
     web:
       exposure:
-        # Only the catalog has rebuild. The edge lets neither through.
-        include: health,rebuild
+        # Only the catalog has rebuild. The edge lets none of these through.
+        include: health,prometheus,rebuild
   endpoint:
     health:
       probes:
         enabled: true
+  metrics:
+    tags:
+      service: ${spring.application.name}
+    distribution:
+      # Requests are counted in these time ranges, from which Prometheus works out percentiles.
+      slo:
+        http.server.requests: 10ms,25ms,50ms,100ms,250ms,500ms,1s,2500ms,5s,10s
+        flashsale.order.confirmed: 500ms,1s,1500ms,2s,3s,5s,10s,20s,30s,60s
+        flashsale.catalog.delay: 50ms,100ms,250ms,500ms,1s,2s,5s,10s,30s
 flashsale:
   auth:
     token-secret: ${AUTH_TOKEN_SECRET}

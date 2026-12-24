@@ -2,7 +2,7 @@
 
 A flash-sale backend for a grocery company with 500 dark stores. At 8 PM it releases 50,000 units of 20 products. The system must never sell more than it has, stay up through the spike, and keep the app's stock figures within seconds of the truth.
 
-**Status:** Phase 5 (spike protection) is done. Buying works from reservation to confirmed order, and the system refuses extra work instead of falling over. Metrics, a dashboard and the full load test come in Phase 6.
+**Status:** Phase 6 is built: metrics, searchable logs, a dashboard and a load test of the whole sale. Buying works from reservation to confirmed order, and the system refuses extra work instead of falling over. An AI helper for operations and restock suggestions come in Phase 7.
 
 | Read this | For |
 | --- | --- |
@@ -23,6 +23,8 @@ docker compose up -d --build --wait
 python3 scripts/smoke.py http://localhost    # calls every endpoint
 ```
 
+The dashboard is at `/grafana` for the user `admin`, with `GRAFANA_PASSWORD` from `.env`. `scripts/load-test.sh` plays the whole 8 PM sale and checks that nothing was oversold.
+
 To install it on an Ubuntu server, see [scripts/deploy.sh](scripts/deploy.sh).
 
-**Stack:** Java 25, Spring Boot, Apache Kafka, PostgreSQL, Redis, Docker Compose.
+**Stack:** Java 25, Spring Boot, Apache Kafka, PostgreSQL, Redis, Prometheus, Loki, Grafana, Docker Compose.

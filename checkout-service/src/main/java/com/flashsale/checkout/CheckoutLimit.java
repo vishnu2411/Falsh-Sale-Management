@@ -1,6 +1,7 @@
 package com.flashsale.checkout;
 
 import com.flashsale.common.BusyException;
+import io.micrometer.core.instrument.Metrics;
 import java.time.Duration;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
@@ -27,6 +28,7 @@ class CheckoutLimit {
         // Fair, so the one who has waited longest goes first.
         this.places = new Semaphore(settings.maxAtOnce(), true);
         this.maxWait = settings.maxWait();
+        Metrics.gauge("flashsale.checkout.waiting", places, Semaphore::getQueueLength);
     }
 
     <T> T run(Supplier<T> work) {

@@ -196,3 +196,29 @@ Performance statements here are expectations unless they link to a measurement.
 **Instead of:** Deleting the cached list on each change, or only letting it expire.
 **Why:** After a delete, a slow reader can put the old list back. With a number, an old list is recognised and ignored.
 **We give up:** One more small value per store, and a new read after each batch of changes.
+
+## 28. Prometheus, Loki and Grafana on the same server
+
+**Instead of:** A hosted monitoring service, or Elasticsearch and Kibana.
+**Why:** It is free, needs no account and starts with the rest of the system. Loki uses far less memory than Elasticsearch.
+**We give up:** Monitoring when the server itself is down.
+**Change it when:** There is a second server to put it on.
+
+## 29. Correlated logs without tracing
+
+**Instead of:** OpenTelemetry traces.
+**Why:** One ID already follows an order through HTTP, Kafka and the webhook. Metrics show which step is slow.
+**We give up:** The timing of each step inside a single request.
+**Change it when:** Metrics cannot explain a slow request.
+
+## 30. The dashboard needs a password
+
+**Instead of:** Opening it to everyone.
+**Why:** The logs hold user and order IDs, and anyone could send heavy queries during a sale. `GRAFANA_PUBLIC=true` opens it when wanted.
+**We give up:** A link that anyone can open.
+
+## 31. One database read per store at a time
+
+**Instead of:** Every request reading for itself when the cache has no fresh list.
+**Why:** Under load, a short Redis pause sent everyone to the database and used up its connections. Waiting for the read that is already running costs almost nothing.
+**We give up:** A few milliseconds of freshness for those who waited.

@@ -2,6 +2,8 @@ package com.flashsale.inventory;
 
 import com.flashsale.common.BusyException;
 import com.flashsale.common.RedisGuard;
+import io.micrometer.core.instrument.Metrics;
+import io.micrometer.core.instrument.Tags;
 import java.time.Duration;
 import java.util.List;
 import java.util.Set;
@@ -72,6 +74,7 @@ class WaitingRoom {
         this.redis = redis;
         this.guard = guard;
         this.settings = settings;
+        Metrics.gaugeCollectionSize("flashsale.waiting.rooms.open", Tags.empty(), open);
     }
 
     /**

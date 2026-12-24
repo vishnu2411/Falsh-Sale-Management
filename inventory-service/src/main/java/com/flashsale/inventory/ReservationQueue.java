@@ -3,6 +3,7 @@ package com.flashsale.inventory;
 import com.flashsale.common.BusyException;
 import com.flashsale.inventory.Reservations.Held;
 import com.flashsale.inventory.Reservations.Request;
+import io.micrometer.core.instrument.Metrics;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.List;
@@ -46,6 +47,7 @@ class ReservationQueue {
         this.reservations = reservations;
         this.properties = properties;
         this.batches = new Semaphore(properties.maxConcurrentBatches(), true);
+        Metrics.gauge("flashsale.reserve.waiting", waiting);
     }
 
     /** How many requests for a product are waiting. */

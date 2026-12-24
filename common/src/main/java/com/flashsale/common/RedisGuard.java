@@ -1,5 +1,6 @@
 package com.flashsale.common;
 
+import io.micrometer.core.instrument.Metrics;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
 import org.slf4j.Logger;
@@ -17,6 +18,10 @@ public class RedisGuard {
 
     private volatile long failedAt = System.nanoTime() - PAUSE;
     private volatile boolean failing;
+
+    RedisGuard() {
+        Metrics.gauge("flashsale.redis.working", this, it -> it.failing ? 0 : 1);
+    }
 
     /** @return what Redis said, or the fallback if it cannot be asked */
     public <T> T call(Supplier<T> work, T fallback) {

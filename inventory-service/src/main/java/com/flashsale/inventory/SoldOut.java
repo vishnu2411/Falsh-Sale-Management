@@ -1,11 +1,10 @@
 package com.flashsale.inventory;
 
+import com.flashsale.common.AfterCommit;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
  * Remembers which products have nothing left, so that most of a crowd gets its answer without touching the database.
@@ -37,23 +36,14 @@ class SoldOut {
      * then we set it again from old knowledge.
      */
     void markAfterCommit(ProductKey product, long restocksBefore) {
-        afterCommit(() -> since.compute(product, (key, at) ->
+        AfterCommit.run(() -> since.compute(product, (key, at) ->
                 restocks.get() == restocksBefore ? Long.valueOf(System.nanoTime()) : at));
     }
 
     void clearAfterCommit(ProductKey product) {
-        afterCommit(() -> since.compute(product, (key, at) -> {
+        AfterCommit.run(() -> since.compute(product, (key, at) -> {
             restocks.incrementAndGet();
             return null;
         }));
-    }
-
-    private static void afterCommit(Runnable action) {
-        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-            @Override
-            public void afterCommit() {
-                action.run();
-            }
-        });
     }
 }

@@ -1,0 +1,31 @@
+# Shown on the dashboard. Nothing is sent anywhere, because nobody is on call for this project.
+groups:
+  - name: flash-sale
+    rules:
+      - alert: Oversold
+        expr: flashsale_stock_oversold > 0
+        annotations: {summary: "More units are held or sold than exist"}
+      - alert: ServiceDown
+        expr: up == 0
+        for: 15s
+        annotations: {summary: "{{ $labels.instance }} does not answer"}
+      - alert: ManyErrors
+        expr: |
+          sum by (service) (rate(http_server_requests_seconds_count{status=~"5.."}[1m]))
+            / sum by (service) (rate(http_server_requests_seconds_count[1m])) > 0.01
+        for: 30s
+        annotations: {summary: "More than 1% of requests to {{ $labels.service }} fail"}
+      - alert: EventsNotSent
+        expr: flashsale_outbox_oldest_seconds > 30
+        annotations: {summary: "{{ $labels.service }} has events waiting for more than 30 seconds. Is Kafka down?"}
+      - alert: BadEvents
+        expr: increase(flashsale_dead_letters_total[10m]) > 0
+        annotations: {summary: "Events that {{ $labels.group }} could not handle were set aside"}
+      - alert: RedisDown
+        expr: flashsale_redis_working == 0
+        for: 15s
+        annotations: {summary: "{{ $labels.service }} works without Redis, so limits per user are off"}
+      - alert: DatabaseBusy
+        expr: hikaricp_connections_pending > 20
+        for: 30s
+        annotations: {summary: "Requests in {{ $labels.service }} queue for a database connection"}
