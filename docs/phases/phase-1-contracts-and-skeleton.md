@@ -49,6 +49,7 @@ The whole system now starts with one command and every endpoint in the brief ans
 - **The front door answered 404 to everything.** Caddy runs its catch-all block before plain proxy rules, whatever their order in the file. The smoke test caught it. Each route now has its own block.
 - **A signed webhook with an empty body returned 500.** A test caught it, and it now returns 400.
 - **Services without a database would not start.** The shared library brought in database set-up everywhere. It is now optional.
+- **Port 443 was taken on the CI machine,** so the system would not start there. The ports can now be changed with `HTTP_PORT` and `HTTPS_PORT`.
 - **Seeding the same product twice.** Restarting the version at 1 would make the catalog ignore the new stock as old news. The version now keeps rising. A test runs 20 setups at once and expects version 20 and 20 events.
 
 ## How to check it

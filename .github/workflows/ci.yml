@@ -25,12 +25,16 @@ jobs:
   system:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # The runner already uses port 443.
+    env:
+      HTTP_PORT: 8080
+      HTTPS_PORT: 8443
     steps:
       - uses: actions/checkout@v7
       - run: scripts/make-env.sh
       - run: docker compose up -d --build --wait --wait-timeout 300
       - run: |
           export PAYMENT_WEBHOOK_SECRET=$(grep '^PAYMENT_WEBHOOK_SECRET=' .env | cut -d= -f2-)
-          python3 scripts/smoke.py http://localhost
+          python3 scripts/smoke.py http://localhost:8080
       - if: failure()
         run: docker compose ps -a; docker compose logs --tail 100
