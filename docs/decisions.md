@@ -1,0 +1,90 @@
+# Decision log
+
+Each entry says what we chose, what we gave up and when we would change our mind. **Decided** means the project owner chose it. **Working choice** means it follows from the plan and can still be changed cheaply.
+
+Performance statements here are expectations until Phase 6 measures them.
+
+| # | Decision | Status |
+| --- | --- | --- |
+| 1 | Java and Spring Boot | Decided |
+| 2 | Apache Kafka | Decided |
+| 3 | PostgreSQL | Decided |
+| 4 | PostgreSQL decides stock, not Redis | Working choice |
+| 5 | Redis for caching, limits and the waiting room | Working choice |
+| 6 | Spring MVC with virtual threads | Working choice |
+| 7 | Spring JDBC, not JPA | Working choice |
+| 8 | Checkout orchestrates the saga | Working choice |
+| 9 | A polling outbox relay | Working choice |
+| 10 | One server with Docker Compose | Decided: free hosting only |
+| 11 | Restock suggestions as the bonus | Decided |
+| 12 | One repository, one write-up per phase | Decided: write-ups |
+
+## 1. Java and Spring Boot
+
+**Instead of:** Go, TypeScript, Python, Rust.
+**Why:** The most mature Kafka and transaction libraries, and it is the owner's choice for a project they must explain.
+**We give up:** Memory and startup time. Go would run the same services in much less memory, which matters on one server.
+
+## 2. Apache Kafka
+
+**Instead of:** Redpanda, RabbitMQ, Redis Streams, Amazon SQS.
+**Why:** The brief needs ordering per product and replay. Kafka gives both: events with the same key stay in order, and consumed events remain in the log.
+**We give up:** RabbitMQ's simpler retries and routing, and Redpanda's smaller footprint. We run one broker, so Kafka itself is not highly available. While it is down, events wait in the outbox.
+
+## 3. PostgreSQL
+
+**Why:** Stock, reservation and event can be saved in one transaction.
+**We give up:** Easy horizontal scaling. One server holds a separate database per service, so a PostgreSQL failure affects them all.
+**Change it when:** One server cannot keep up. Inventory can then be split by store, because no reservation spans two stores.
+
+## 4. PostgreSQL decides stock, not Redis
+
+**Instead of:** A Redis script as the source of truth, or a distributed lock.
+**Why:** With its usual once-a-second disk sync, Redis can lose about a second of writes in a crash. Lost reservations mean overselling. Redis also cannot share a transaction with the outbox.
+**We give up:** Speed on one very popular product, because buyers queue for one database row. If Phase 2 shows this is too slow, we group several reservations for a product into one transaction.
+
+## 5. Redis for caching, limits and the waiting room
+
+**Instead of:** Memory inside each service.
+**Why:** Several instances can share it, and losing it costs speed, not correctness.
+**We give up:** One more system to run, and rules for when it is down.
+
+## 6. Spring MVC with virtual threads
+
+**Instead of:** Spring WebFlux.
+**Why:** It handles many waiting requests with ordinary code that is easier to debug and explain.
+**We give up:** WebFlux's built-in backpressure. Virtual threads make waiting cheap, so we must limit work in progress ourselves or the database is overwhelmed.
+
+## 7. Spring JDBC, not JPA
+
+**Why:** The SQL that protects stock stays visible. JPA's cached objects make it easy to write back an old value.
+**We give up:** Generated queries and some convenience, so more SQL by hand.
+
+## 8. Checkout orchestrates the saga
+
+**Instead of:** Services reacting to each other's events, or a workflow engine such as Temporal.
+**Why:** One table shows where every order is and when it times out.
+**We give up:** Looser coupling. Checkout has to know every step.
+
+## 9. A polling outbox relay
+
+**Instead of:** Debezium reading the database log.
+**Why:** One less heavy system on a small server.
+**We give up:** A short delay before each event is sent, and some constant database polling.
+
+## 10. One server with Docker Compose
+
+**Instead of:** Kubernetes or managed cloud services.
+**Why:** Hosting has to be free, and the brief gives no extra marks for more servers.
+**We give up:** High availability. If the server fails, everything fails.
+
+## 11. Restock suggestions as the bonus
+
+**Instead of:** Fulfilling from the nearest store, or Kubernetes manifests.
+**Why:** It only reads events, so it cannot damage the purchase path.
+**We give up:** Nearest-store fulfilment, which customers would notice more.
+
+## 12. One repository, one write-up per phase
+
+**Why:** One command can build and run everything, and each phase's reasoning is written while it is fresh.
+**We give up:** Separate release cycles per service. Service boundaries depend on discipline and separate databases.

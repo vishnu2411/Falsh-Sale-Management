@@ -1,0 +1,14 @@
+# Flash Sale Management
+
+A flash-sale backend for a grocery company with 500 dark stores. At 8 PM it releases 50,000 units of 20 products. The system must never sell more than it has, stay up through the spike, and keep the app's stock figures within seconds of the truth.
+
+**Status:** Phase 0 (foundations) is done. There is no application code yet.
+
+| Read this | For |
+| --- | --- |
+| [docs/phases/README.md](docs/phases/README.md) | The phases, what each delivers and where we are |
+| [docs/decisions.md](docs/decisions.md) | What we chose, what we rejected and why |
+| [docs/requirements.md](docs/requirements.md) | What the system has to do, and gaps in the brief |
+| [CLAUDE.md](CLAUDE.md) | Working rules for anyone, human or AI, changing this repo |
+
+**Stack:** Java 25, Spring Boot, Apache Kafka, PostgreSQL, Redis, Docker Compose.
