@@ -1,6 +1,6 @@
 # Phase 1: contracts and skeleton
 
-**Finished:** built 24 December 2026, not yet deployed to the server. **Requirements covered:** M1.
+**Finished:** 24 December 2026, deployed the same day. **Requirements covered:** M1.
 
 The whole system now starts with one command and every endpoint in the brief answers. Setting up a test, checking tokens and checking webhook signatures work for real. Reserving and checking out do not: they validate the request, then return 501.
 
@@ -67,13 +67,14 @@ Expect `BUILD SUCCESS` and `All checks passed`.
 
 ## Results
 
-Measured on 24 December 2026 on a 4-core, 15 GB cloud development machine, not on the deployment server.
+Measured on 24 December 2026 on a 4-core, 15 GB cloud development machine, except where the deployed server is named.
 
 - 23 of 23 tests passed.
 - 15 of 15 smoke checks passed through the front door.
 - With inventory stopped, the catalog still answered 200 and setup returned 502.
 - The catalog's database login was refused by the inventory database.
 - One setup call creating 50,000 users took 1.1 seconds.
+- All 15 smoke checks also passed against the deployed server over public HTTPS, called from the development machine.
 - HTTPS and the redirect from HTTP worked, using a local test certificate.
 
 | Container | Memory when idle | Limit |
@@ -87,7 +88,7 @@ On that machine the images were built from ready-made jar files. The full image 
 
 ## Known limits
 
-- **Not deployed yet.** `deploy.sh` has been checked for mistakes, but has not run on the real server. The public certificate is also untested.
+- **Nothing has been measured under load.** The first load figures come from Phase 2 locally and Phase 6 on the server.
 - **Setup is open to anyone** while its flag is on. It must be turned off after evaluation.
 - **Setup is on by default** in the `.env` that `make-env.sh` writes. The service itself defaults to off.
 - **No rate limits.** They arrive in Phase 5.

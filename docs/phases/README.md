@@ -5,7 +5,7 @@ Each phase leaves something that works and a write-up of what was done, why, and
 | Phase | Delivers | Done when | Target | Status |
 | --- | --- | --- | --- | --- |
 | [0. Foundations](phase-0-foundations.md) | Working rules, skills, decision log, phase plan | The files are in the repo | Thu 24 Dec | Done |
-| [1. Contracts and skeleton](phase-1-contracts-and-skeleton.md) | OpenAPI file, event schemas, tokens, setup hook, empty services, Compose file, automated checks, first deployment | Every endpoint answers as documented, locally and on the server. Parts built later return 501 | Thu 24 Dec | Built, not deployed |
+| [1. Contracts and skeleton](phase-1-contracts-and-skeleton.md) | OpenAPI file, event schemas, tokens, setup hook, empty services, Compose file, automated checks, first deployment | Every endpoint answers as documented, locally and on the server. Parts built later return 501 | Thu 24 Dec | Done |
 | 2. Inventory | Reserve, confirm, release, expiry, outbox rows | 1,000 simultaneous buyers of 100 units get exactly 100 reservations | Thu 24 Dec | Not started |
 | 3. Events and read model | Outbox relay, consumers, catalog read model, replay, dead-letter topic, notification worker | Duplicate and late events change nothing; an emptied read model rebuilds from Kafka | Fri 25 Dec | Not started |
 | 4. Checkout saga | Orders, idempotency, mock payments, signed webhooks, timeouts, compensation | Duplicates never charge or confirm twice; failed payments return the stock | Fri 25 Dec | Not started |
