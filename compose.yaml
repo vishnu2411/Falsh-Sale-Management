@@ -36,6 +36,8 @@ services:
 
   inventory:
     <<: *service
+    # Takes the heaviest load. Below about 1.8 GB, Java also falls back to its slower single-threaded collector.
+    mem_limit: 2g
     build: {context: ., args: {SERVICE: inventory-service}}
     environment:
       <<: *service-env
@@ -43,6 +45,8 @@ services:
       DATABASE_USER: inventory
       DATABASE_PASSWORD: ${INVENTORY_DB_PASSWORD:?}
       EVAL_SETUP_ENABLED: ${EVAL_SETUP_ENABLED:-false}
+      RESERVATION_TTL: ${RESERVATION_TTL:-2m}
+      RESERVATION_MAX_BATCH: ${RESERVATION_MAX_BATCH:-200}
     depends_on: {postgres: {condition: service_healthy}}
 
   checkout:

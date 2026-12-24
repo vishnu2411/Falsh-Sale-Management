@@ -41,7 +41,7 @@ class EvalSetupController {
 
     @PostMapping("/api/eval/setup")
     SetupResponse setup(@Valid @RequestBody SetupRequest request) {
-        seeder.seed(request.storeId(), request.productId(), request.stock());
+        seeder.seed(new ProductKey(request.storeId(), request.productId()), request.stock());
         // Users are not stored. The signed token itself proves who they are.
         var users = IntStream.range(0, request.users())
                 .mapToObj(n -> "user-" + UUID.randomUUID())

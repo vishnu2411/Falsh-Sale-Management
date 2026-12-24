@@ -10,6 +10,16 @@ spring:
 flashsale:
   auth:
     public-paths: /api/eval/setup
+  reservations:
+    # How long a buyer has to check out before the units go back on sale.
+    ttl: ${RESERVATION_TTL:2m}
+    # Reservations for one product that are saved in one transaction. 1 turns grouping off.
+    max-batch: ${RESERVATION_MAX_BATCH:200}
+    # Requests waiting for the database. Beyond this, callers get 429.
+    max-waiting: 10000
+    # Groups being saved at once. Stays below the connection pool, so that expiry always gets a connection.
+    max-concurrent-batches: 16
+    expiry-interval: 1s
   eval:
     # The setup endpoint can reset stock, so it stays off unless someone turns it on.
     enabled: ${EVAL_SETUP_ENABLED:false}

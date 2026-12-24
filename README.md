@@ -2,7 +2,7 @@
 
 A flash-sale backend for a grocery company with 500 dark stores. At 8 PM it releases 50,000 units of 20 products. The system must never sell more than it has, stay up through the spike, and keep the app's stock figures within seconds of the truth.
 
-**Status:** Phase 1 (contracts and skeleton) is done and deployed. Every endpoint answers, but reserving and checking out return 501 until Phases 2 and 4.
+**Status:** Phase 2 (inventory) is done. Reserving stock works and expires by itself. Checking out returns 501 until Phase 4, and the product list stays empty until Phase 3.
 
 | Read this | For |
 | --- | --- |

@@ -2,7 +2,7 @@
 
 Each entry says what we chose, what we gave up and when we would change our mind. **Decided** means the project owner chose it. **Working choice** means it follows from the plan and can still be changed cheaply.
 
-Performance statements here are expectations until Phase 6 measures them.
+Performance statements here are expectations unless they link to a measurement.
 
 | # | Decision | Status |
 | --- | --- | --- |
@@ -21,6 +21,8 @@ Performance statements here are expectations until Phase 6 measures them.
 | 13 | Signed user tokens, checked by each service | Working choice |
 | 14 | Stock events carry full counts | Working choice |
 | 15 | One edge proxy with a list of public paths | Working choice |
+| 16 | Group simultaneous reservations of one product | Working choice |
+| 17 | Hold stock for 2 minutes and sweep every second | Working choice |
 
 ## 1. Java and Spring Boot
 
@@ -44,7 +46,7 @@ Performance statements here are expectations until Phase 6 measures them.
 
 **Instead of:** A Redis script as the source of truth, or a distributed lock.
 **Why:** With its usual once-a-second disk sync, Redis can lose about a second of writes in a crash. Lost reservations mean overselling. Redis also cannot share a transaction with the outbox.
-**We give up:** Speed on one very popular product, because buyers queue for one database row. If Phase 2 shows this is too slow, we group several reservations for a product into one transaction.
+**We give up:** Speed on one very popular product, because buyers queue for one database row. Decision 16 reduces that cost.
 
 ## 5. Redis for caching, limits and the waiting room
 
@@ -110,3 +112,17 @@ Performance statements here are expectations until Phase 6 measures them.
 **Instead of:** Exposing each service, or a gateway written in Spring.
 **Why:** HTTPS is automatic, and anything not listed stays private, health and metrics pages included.
 **We give up:** A new endpoint needs a second change, in `deploy/Caddyfile`. Rate limits per user have to live in the services.
+
+## 16. Group simultaneous reservations of one product
+
+**Instead of:** One transaction per buyer.
+**Why:** Buyers of a popular product all need the same row, and each transaction holds it while the disk confirms the write. On the development machine, grouping raised one product from about 540–620 to about 4,000–4,200 reservations per second. See the [Phase 2 results](phases/phase-2-inventory.md#results).
+**We give up:** Simplicity. A database error also fails everyone in the group, up to 200 buyers. When 10,000 requests are waiting, new ones get 429.
+**Change it when:** The simple version is fast enough. `RESERVATION_MAX_BATCH=1` turns grouping off.
+
+## 17. Hold stock for 2 minutes and sweep every second
+
+**Instead of:** A longer hold, or a timer per reservation in Redis or Kafka.
+**Why:** Abandoned units return while the sale is still on. A sweep in the database survives restarts and changes the stock in the same transaction.
+**We give up:** Units return up to about a second late, and a slow payer can lose theirs.
+**Change it when:** Real payments regularly take longer than 2 minutes.

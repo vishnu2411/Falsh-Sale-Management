@@ -11,6 +11,11 @@ spring:
       maximum-pool-size: 20
       connection-timeout: 3000
 server:
+  tomcat:
+    # New connections waiting to be accepted. The default of 100 overflows in a spike, and the edge then answers 502.
+    accept-count: 4096
+    # Never close a busy connection after a fixed number of requests. The edge could be sending on it at that moment.
+    max-keep-alive-requests: -1
   port: 8080
   shutdown: graceful
 management:

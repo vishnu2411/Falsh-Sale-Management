@@ -34,4 +34,5 @@ These are our assumptions until the organisers say otherwise.
 | Whether `users` in setup is a count | It is a count |
 | Calling setup twice for one product | Resets the stock and cancels old reservations |
 | Whether reserve and checkout succeed with 200 or 201 | 201 |
+| How long a reservation is held | 2 minutes. `RESERVATION_TTL` changes it |
 | How long the deployment must stay up | Unknown |

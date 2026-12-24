@@ -35,6 +35,8 @@ if [ ! -e .env ]; then
 fi
 
 docker compose up -d --build --wait --wait-timeout 300 --remove-orphans
+# Compose does not notice a changed Caddyfile, so the edge would keep running with the old one.
+docker compose up -d --wait --no-deps --force-recreate edge
 docker compose ps
 echo
 echo "Running $(git rev-parse --short HEAD) at $(grep '^SITE_ADDRESS=' .env | cut -d= -f2-)"
