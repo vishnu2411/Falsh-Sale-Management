@@ -24,10 +24,17 @@ class ApiErrorHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler
     ResponseEntity<ApiError> handle(ApiException e) {
         var response = ResponseEntity.status(e.status());
-        if (e.status() == HttpStatus.TOO_MANY_REQUESTS || e.status() == HttpStatus.SERVICE_UNAVAILABLE) {
+        if (e.status() == HttpStatus.SERVICE_UNAVAILABLE) {
             response.header(HttpHeaders.RETRY_AFTER, "1");
         }
         return response.body(ApiError.of(e.code(), e.getMessage()));
+    }
+
+    @ExceptionHandler
+    ResponseEntity<ApiError> handle(BusyException e) {
+        return ResponseEntity.status(e.status())
+                .header(HttpHeaders.RETRY_AFTER, String.valueOf(e.retryAfterSeconds()))
+                .body(new ApiError(e.code(), e.getMessage(), CorrelationId.current(), e.position()));
     }
 
     @ExceptionHandler

@@ -54,12 +54,14 @@ class Reservations {
     private final JdbcClient jdbc;
     private final StockTable stock;
     private final Outbox outbox;
+    private final SoldOut soldOut;
     private final ReservationProperties properties;
 
-    Reservations(JdbcClient jdbc, StockTable stock, Outbox outbox, ReservationProperties properties) {
+    Reservations(JdbcClient jdbc, StockTable stock, Outbox outbox, SoldOut soldOut, ReservationProperties properties) {
         this.jdbc = jdbc;
         this.stock = stock;
         this.outbox = outbox;
+        this.soldOut = soldOut;
         this.properties = properties;
     }
 
@@ -71,14 +73,15 @@ class Reservations {
      */
     @Transactional
     public List<Optional<Held>> reserve(ProductKey product, List<Request> requests) {
+        long restocksBefore = soldOut.restocks();
         var granted = new boolean[requests.size()];
+        int tooMany = Integer.MAX_VALUE;
         var counts = stock.hold(product, requests.stream().mapToInt(Request::qty).sum());
         if (counts.isPresent()) {
             Arrays.fill(granted, true);
         } else {
             // Not enough for everyone, so go one by one in order of arrival. We hold no lock yet if the group
             // failed, but each single hold checks the stock again, so that is safe.
-            int tooMany = Integer.MAX_VALUE;
             for (int i = 0; i < granted.length; i++) {
                 int qty = requests.get(i).qty();
                 if (qty >= tooMany) {
@@ -109,6 +112,10 @@ class Reservations {
             if (!stock.exists(product)) {
                 throw ApiException.notFound("Product");
             }
+            // Not even one unit could be had.
+            if (tooMany == 1) {
+                soldOut.markAfterCommit(product, restocksBefore);
+            }
             return requests.stream().map(request -> Optional.<Held>empty()).toList();
         }
 
@@ -128,6 +135,9 @@ class Reservations {
                 .query((row, n) -> row.getTimestamp("expires_at").toInstant())
                 .list().getFirst();
         stock.announce(product, counts.orElseThrow(), "reserved");
+        if (counts.get().available() == 0) {
+            soldOut.markAfterCommit(product, restocksBefore);
+        }
 
         var next = ids.iterator();
         var results = new ArrayList<Optional<Held>>();

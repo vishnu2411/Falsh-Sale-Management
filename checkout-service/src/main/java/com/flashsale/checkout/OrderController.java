@@ -33,10 +33,12 @@ class OrderController {
     }
 
     private final Checkout checkout;
+    private final CheckoutLimit limit;
     private final Orders orders;
 
-    OrderController(Checkout checkout, Orders orders) {
+    OrderController(Checkout checkout, CheckoutLimit limit, Orders orders) {
         this.checkout = checkout;
+        this.limit = limit;
         this.orders = orders;
     }
 
@@ -46,7 +48,8 @@ class OrderController {
                            @RequestHeader("Idempotency-Key") @NotBlank @Size(max = 200) String idempotencyKey,
                            @Valid @RequestBody CheckoutRequest request) {
         var reservation = uuid(request.reservationId()).orElseThrow(() -> ApiException.notFound("Reservation"));
-        return OrderResponse.of(checkout.start(user.getSubject(), user.getTokenValue(), idempotencyKey, reservation));
+        return OrderResponse.of(limit.run(() ->
+                checkout.start(user.getSubject(), user.getTokenValue(), idempotencyKey, reservation)));
     }
 
     @GetMapping("/api/orders/{orderId}")

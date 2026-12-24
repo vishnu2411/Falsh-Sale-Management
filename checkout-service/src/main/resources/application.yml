@@ -17,6 +17,15 @@ flashsale:
     enabled: true
   auth:
     public-paths: /api/payments/webhook
+  rate-limit:
+    paths: /api/checkout
+    burst: ${RATE_LIMIT_BURST:100}
+    per-second: ${RATE_LIMIT_PER_SECOND:20}
+  checkout:
+    # Checkouts worked on at once. More would only compete for the database and starve payment results.
+    max-at-once: 32
+    # How long one waits for its turn before it gets 429.
+    max-wait: 5s
   inventory-url: ${INVENTORY_URL:http://localhost:8081}
   payments:
     webhook-secret: ${PAYMENT_WEBHOOK_SECRET}

@@ -9,7 +9,7 @@ Each phase leaves something that works and a write-up of what was done, why, and
 | [2. Inventory](phase-2-inventory.md) | Reserve, confirm, release, expiry, outbox rows | 1,000 simultaneous buyers of 100 units get exactly 100 reservations | Thu 24 Dec | Done |
 | [3. Events and read model](phase-3-events-and-read-model.md) | Outbox relay, consumers, catalog read model, replay, dead-letter topic, notification worker | Duplicate and late events change nothing; an emptied read model rebuilds from Kafka | Fri 25 Dec | Done |
 | [4. Checkout saga](phase-4-checkout.md) | Orders, idempotency, mock payments, signed webhooks, timeouts, compensation | Duplicates never charge or confirm twice; failed payments return the stock | Fri 25 Dec | Done |
-| 5. Spike protection | Cache, rate limits, waiting room, load shedding | The catalog answers while inventory is paused; overload returns 429 with `Retry-After` | Fri 25 Dec | Not started |
+| [5. Spike protection](phase-5-spike-protection.md) | Cache, rate limits, waiting room, load shedding | The catalog answers while inventory is paused; overload returns 429 with `Retry-After` | Fri 25 Dec | Done |
 | 6. Observability and load test | Correlated logs, metrics, dashboard, k6 script and report | A repeatable run on the deployment reports requests per second, p95, errors and 0 oversold | Fri 25 Dec | Not started |
 | 7. AI ops and restock bonus | Ops copilot over logs and metrics, restock suggestions | The copilot explains a fault we injected, citing real data; suggestions work live | Sat 26 Dec | Not started |
 | 8. Resilience and walkthrough | Chaos test, dead-letter replay tool, final docs, walkthrough answers | A killed consumer recovers with nothing lost; the docs match the system | Sat 26 Dec | Not started |

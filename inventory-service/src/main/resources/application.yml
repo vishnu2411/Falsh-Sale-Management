@@ -17,6 +17,14 @@ flashsale:
     enabled: true
   auth:
     public-paths: /api/eval/setup
+  rate-limit:
+    paths: /api/cart/reserve
+    burst: ${RATE_LIMIT_BURST:100}
+    per-second: ${RATE_LIMIT_PER_SECOND:20}
+  waiting-room:
+    # Requests for one product that may wait inside before the waiting room opens.
+    opens-at: ${WAITING_ROOM_OPENS_AT:2000}
+    admit-per-second: ${WAITING_ROOM_ADMIT_PER_SECOND:1000}
   reservations:
     # How long a buyer has to check out before the units go back on sale.
     ttl: ${RESERVATION_TTL:2m}

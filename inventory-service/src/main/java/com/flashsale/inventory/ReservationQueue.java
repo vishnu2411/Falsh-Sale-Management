@@ -1,6 +1,6 @@
 package com.flashsale.inventory;
 
-import com.flashsale.common.ApiException;
+import com.flashsale.common.BusyException;
 import com.flashsale.inventory.Reservations.Held;
 import com.flashsale.inventory.Reservations.Request;
 import java.util.ArrayDeque;
@@ -28,13 +28,19 @@ class ReservationQueue {
     private record Waiting(Request request, CompletableFuture<Optional<Held>> result) {
     }
 
+    private static class Line {
+        final Queue<Waiting> entries = new ArrayDeque<>();
+        // The queue itself may only be touched inside compute(). Anyone may read this.
+        volatile int length;
+    }
+
     private final Reservations reservations;
     private final ReservationProperties properties;
     private final Semaphore batches;
     private final AtomicInteger waiting = new AtomicInteger();
     // A product is present exactly while one thread is working through its queue. Every change goes through
     // compute(), which is atomic per product, so a request can never join a queue that its thread has just left.
-    private final ConcurrentHashMap<ProductKey, Queue<Waiting>> queues = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<ProductKey, Line> lines = new ConcurrentHashMap<>();
 
     ReservationQueue(Reservations reservations, ReservationProperties properties) {
         this.reservations = reservations;
@@ -42,21 +48,28 @@ class ReservationQueue {
         this.batches = new Semaphore(properties.maxConcurrentBatches(), true);
     }
 
+    /** How many requests for a product are waiting. */
+    int crowd(ProductKey product) {
+        var line = lines.get(product);
+        return line == null ? 0 : line.length;
+    }
+
     /** Waits until the reservation is saved or refused. Empty means sold out. */
     Optional<Held> reserve(ProductKey product, Request request) {
         if (waiting.incrementAndGet() > properties.maxWaiting()) {
             waiting.decrementAndGet();
-            throw ApiException.overloaded();
+            throw BusyException.overloaded();
         }
         try {
             var entry = new Waiting(request, new CompletableFuture<>());
-            queues.compute(product, (key, queue) -> {
-                if (queue == null) {
-                    queue = new ArrayDeque<>();
+            lines.compute(product, (key, line) -> {
+                if (line == null) {
+                    line = new Line();
                     Thread.startVirtualThread(() -> work(product));
                 }
-                queue.add(entry);
-                return queue;
+                line.entries.add(entry);
+                line.length = line.entries.size();
+                return line;
             });
             return entry.result().join();
         } catch (CompletionException e) {
@@ -83,12 +96,13 @@ class ReservationQueue {
 
     private List<Waiting> nextGroup(ProductKey product) {
         var group = new ArrayList<Waiting>();
-        queues.compute(product, (key, queue) -> {
-            while (!queue.isEmpty() && group.size() < properties.maxBatch()) {
-                group.add(queue.remove());
+        lines.compute(product, (key, line) -> {
+            while (!line.entries.isEmpty() && group.size() < properties.maxBatch()) {
+                group.add(line.entries.remove());
             }
+            line.length = line.entries.size();
             // Returning null removes the entry, so the next request starts a new thread.
-            return group.isEmpty() ? null : queue;
+            return group.isEmpty() ? null : line;
         });
         return group;
     }

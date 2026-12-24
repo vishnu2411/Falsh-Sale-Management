@@ -16,7 +16,7 @@ const PRODUCT = { store_id: 'load-test', product_id: 'load-test' };
 
 const reserved = new Counter('reserved');
 const soldOut = new Counter('sold_out');
-const refused = new Counter('refused_429');
+const refused = new Counter('refused_429'); // the limit per user, the waiting room, or no room at all
 const failed = new Counter('failed');
 
 export const options = {

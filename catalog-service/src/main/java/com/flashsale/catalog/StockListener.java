@@ -5,8 +5,10 @@ import com.flashsale.common.BadEventException;
 import com.flashsale.common.EventErrors;
 import com.flashsale.common.EventReader;
 import com.flashsale.common.Topics;
+import java.util.Collection;
 import java.util.List;
 import java.util.TreeMap;
+import java.util.stream.Collectors;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.kafka.listener.AbstractConsumerSeekAware;
@@ -30,10 +32,12 @@ class StockListener extends AbstractConsumerSeekAware {
 
     private final EventReader events;
     private final ProductView view;
+    private final ProductCache cache;
 
-    StockListener(EventReader events, ProductView view) {
+    StockListener(EventReader events, ProductView view, ProductCache cache) {
         this.events = events;
         this.view = view;
+        this.cache = cache;
     }
 
     @KafkaListener(topics = Topics.STOCK)
@@ -50,12 +54,12 @@ class StockListener extends AbstractConsumerSeekAware {
                 }
             } catch (BadEventException e) {
                 // Save the good ones before it. Spring then moves the bad one aside and calls again with the rest.
-                view.apply(updates.values());
+                save(updates.values());
                 throw new BatchListenerFailedException("Bad event", e, i);
             }
         }
         try {
-            view.apply(updates.values());
+            save(updates.values());
         } catch (RuntimeException e) {
             if (EventErrors.isOutage(e)) {
                 throw e;
@@ -63,11 +67,16 @@ class StockListener extends AbstractConsumerSeekAware {
             // One event broke the whole group. Go one by one to find it, so that only that one is set aside.
             updates.forEach((position, update) -> {
                 try {
-                    view.apply(List.of(update));
+                    save(List.of(update));
                 } catch (RuntimeException culprit) {
                     throw new BatchListenerFailedException("Could not save an event", culprit, position);
                 }
             });
         }
+    }
+
+    private void save(Collection<Update> updates) {
+        view.apply(updates);
+        cache.changed(updates.stream().map(Update::storeId).collect(Collectors.toSet()));
     }
 }

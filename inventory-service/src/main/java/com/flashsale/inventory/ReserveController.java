@@ -27,9 +27,13 @@ class ReserveController {
     record ReserveResponse(UUID reservationId, Instant expiresAt) {
     }
 
+    private final SoldOut soldOut;
+    private final WaitingRoom waitingRoom;
     private final ReservationQueue queue;
 
-    ReserveController(ReservationQueue queue) {
+    ReserveController(SoldOut soldOut, WaitingRoom waitingRoom, ReservationQueue queue) {
+        this.soldOut = soldOut;
+        this.waitingRoom = waitingRoom;
         this.queue = queue;
     }
 
@@ -37,8 +41,17 @@ class ReserveController {
     @ResponseStatus(HttpStatus.CREATED)
     ReserveResponse reserve(@AuthenticationPrincipal Jwt user, @Valid @RequestBody ReserveRequest request) {
         var product = new ProductKey(request.storeId(), request.productId());
-        var held = queue.reserve(product, new Request(user.getSubject(), request.qty()));
-        return held.map(it -> new ReserveResponse(it.id(), it.expiresAt()))
-                .orElseThrow(() -> new ApiException(HttpStatus.CONFLICT, "sold_out", "Not enough stock left"));
+        // First, so that nobody waits in a queue for something that is gone.
+        if (soldOut.test(product)) {
+            throw notEnough();
+        }
+        waitingRoom.enter(product, user.getSubject(), queue.crowd(product));
+        return queue.reserve(product, new Request(user.getSubject(), request.qty()))
+                .map(it -> new ReserveResponse(it.id(), it.expiresAt()))
+                .orElseThrow(ReserveController::notEnough);
+    }
+
+    private static ApiException notEnough() {
+        return new ApiException(HttpStatus.CONFLICT, "sold_out", "Not enough stock left");
     }
 }
