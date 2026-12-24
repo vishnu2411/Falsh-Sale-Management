@@ -1,0 +1,84 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "OrderConfirmed",
+  "description": "An order is paid and its stock is sold. Drives notifications and sales velocity.",
+  "type": "object",
+  "required": [
+    "event_id",
+    "type",
+    "schema_version",
+    "occurred_at",
+    "correlation_id",
+    "key",
+    "data"
+  ],
+  "properties": {
+    "event_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Consumers skip an ID they have already handled"
+    },
+    "type": {
+      "const": "OrderConfirmed"
+    },
+    "schema_version": {
+      "const": 1
+    },
+    "occurred_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "correlation_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "key": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The Kafka key. Events with the same key stay in order"
+    },
+    "data": {
+      "type": "object",
+      "required": [
+        "store_id",
+        "product_id",
+        "reservation_id",
+        "order_id",
+        "qty",
+        "user_id"
+      ],
+      "properties": {
+        "store_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "product_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "reservation_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "order_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "qty": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "user_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        }
+      }
+    }
+  }
+}

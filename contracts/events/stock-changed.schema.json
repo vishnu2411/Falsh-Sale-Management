@@ -1,0 +1,97 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "StockChanged",
+  "description": "Stock for one store and product after a change. Holds the full counts, so the newest event alone is enough to update the read model.",
+  "type": "object",
+  "required": [
+    "event_id",
+    "type",
+    "schema_version",
+    "occurred_at",
+    "correlation_id",
+    "key",
+    "data"
+  ],
+  "properties": {
+    "event_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Consumers skip an ID they have already handled"
+    },
+    "type": {
+      "const": "StockChanged"
+    },
+    "schema_version": {
+      "const": 1
+    },
+    "occurred_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "correlation_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "key": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The Kafka key. Events with the same key stay in order"
+    },
+    "data": {
+      "type": "object",
+      "required": [
+        "store_id",
+        "product_id",
+        "initial",
+        "available",
+        "held",
+        "sold",
+        "version",
+        "reason"
+      ],
+      "properties": {
+        "store_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "product_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "initial": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "available": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "held": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "sold": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Rises by one with each change to this store and product. Ignore an event that is not newer than the stored version"
+        },
+        "reason": {
+          "enum": [
+            "seeded",
+            "reserved",
+            "confirmed",
+            "released",
+            "expired"
+          ]
+        }
+      }
+    }
+  }
+}

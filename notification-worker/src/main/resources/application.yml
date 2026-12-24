@@ -1,0 +1,5 @@
+spring:
+  application:
+    name: notification-worker
+  config:
+    import: classpath:flashsale-defaults.yml

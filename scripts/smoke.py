@@ -1,0 +1,79 @@
+#!/usr/bin/env python3
+"""Checks that every endpoint of a running system answers as contracts/openapi.yaml says.
+
+    python3 scripts/smoke.py http://localhost
+
+Seeds a product called smoke-test. Set PAYMENT_WEBHOOK_SECRET to also check a correctly signed webhook.
+"""
+import hashlib
+import hmac
+import json
+import os
+import sys
+import time
+import urllib.error
+import urllib.request
+
+base = (sys.argv[1] if len(sys.argv) > 1 else "http://localhost").rstrip("/")
+failures = 0
+
+
+def call(method, path, body=None, headers=None):
+    data = body if isinstance(body, bytes) else None if body is None else json.dumps(body).encode()
+    request = urllib.request.Request(base + path, data, {"Content-Type": "application/json", **(headers or {})}, method=method)
+    try:
+        response = urllib.request.urlopen(request, timeout=20)
+    except urllib.error.HTTPError as error:
+        response = error
+    raw = response.read()
+    return response.status, json.loads(raw) if raw else None, response.headers
+
+
+def check(what, result, status, *fields):
+    global failures
+    got, body, _ = result
+    missing = [field for field in fields if not isinstance(body, dict) or field not in body]
+    passed = got == status and not missing
+    failures += not passed
+    print(f"{'ok  ' if passed else 'FAIL'} {what}: {got}" + ("" if passed else f", expected {status} with {fields}, got {body}"))
+    return body
+
+
+ERROR = ("error", "message", "correlation_id")
+seed = {"store_id": "smoke-test", "product_id": "smoke-test", "stock": 10, "users": 2}
+users = check("setup seeds stock", call("POST", "/api/eval/setup", seed), 200, "users")["users"]
+auth = {"Authorization": "Bearer " + users[0]["token"]}
+reserve = {"store_id": "smoke-test", "product_id": "smoke-test", "qty": 1}
+checkout = {"reservation_id": "smoke-test"}
+
+check("setup rejects a bad body", call("POST", "/api/eval/setup", {}), 400, *ERROR)
+check("products are public", call("GET", "/api/stores/smoke-test/products"), 200, "store_id", "products")
+check("reserve needs a token", call("POST", "/api/cart/reserve", reserve), 401, *ERROR)
+check("reserve rejects a bad body", call("POST", "/api/cart/reserve", {}, auth), 400, *ERROR)
+check("reserve is not built yet", call("POST", "/api/cart/reserve", reserve, auth), 501, *ERROR)
+check("checkout needs a token", call("POST", "/api/checkout", checkout, {"Idempotency-Key": "k"}), 401, *ERROR)
+check("checkout needs an Idempotency-Key", call("POST", "/api/checkout", checkout, auth), 400, *ERROR)
+check("checkout is not built yet", call("POST", "/api/checkout", checkout, {**auth, "Idempotency-Key": "k"}), 501, *ERROR)
+check("orders need a token", call("GET", "/api/orders/none"), 401, *ERROR)
+check("unknown order", call("GET", "/api/orders/none", None, auth), 404, *ERROR)
+
+webhook = b'{"event_id":"smoke-test","order_id":"none","status":"succeeded"}'
+now = str(int(time.time()))
+
+
+def signature(secret):
+    return {"X-Signature": f"t={now},v1=" + hmac.new(secret.encode(), now.encode() + b"." + webhook, hashlib.sha256).hexdigest()}
+
+
+check("webhook rejects a wrong signature", call("POST", "/api/payments/webhook", webhook, signature("wrong")), 401, *ERROR)
+if os.environ.get("PAYMENT_WEBHOOK_SECRET"):
+    check("signed webhook is not built yet",
+          call("POST", "/api/payments/webhook", webhook, signature(os.environ["PAYMENT_WEBHOOK_SECRET"])), 501, *ERROR)
+check("internal paths stay private", call("GET", "/actuator/health"), 404, *ERROR)
+
+echoed = call("GET", "/api/stores/smoke-test/products", None, {"X-Correlation-ID": "smoke-1"})[2].get("X-Correlation-ID")
+failures += echoed != "smoke-1"
+print(f"{'ok  ' if echoed == 'smoke-1' else 'FAIL'} correlation ID comes back: {echoed}")
+
+print("All checks passed" if not failures else f"{failures} checks failed")
+sys.exit(bool(failures))

@@ -1,0 +1,36 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 25
+          cache: maven
+      - run: mvn -B verify
+      - run: npx --yes @redocly/cli@2 lint contracts/openapi.yaml
+  # Builds the real images and calls the whole system through the edge, as the evaluators will.
+  system:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - run: scripts/make-env.sh
+      - run: docker compose up -d --build --wait --wait-timeout 300
+      - run: |
+          export PAYMENT_WEBHOOK_SECRET=$(grep '^PAYMENT_WEBHOOK_SECRET=' .env | cut -d= -f2-)
+          python3 scripts/smoke.py http://localhost
+      - if: failure()
+        run: docker compose ps -a; docker compose logs --tail 100

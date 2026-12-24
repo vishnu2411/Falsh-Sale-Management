@@ -1,0 +1,85 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ReleaseReservation",
+  "description": "Checkout asks inventory to return the stock because payment failed or timed out.",
+  "type": "object",
+  "required": [
+    "event_id",
+    "type",
+    "schema_version",
+    "occurred_at",
+    "correlation_id",
+    "key",
+    "data"
+  ],
+  "properties": {
+    "event_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Consumers skip an ID they have already handled"
+    },
+    "type": {
+      "const": "ReleaseReservation"
+    },
+    "schema_version": {
+      "const": 1
+    },
+    "occurred_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "correlation_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "key": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The Kafka key. Events with the same key stay in order"
+    },
+    "data": {
+      "type": "object",
+      "required": [
+        "store_id",
+        "product_id",
+        "reservation_id",
+        "order_id",
+        "qty",
+        "reason"
+      ],
+      "properties": {
+        "store_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "product_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "reservation_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "order_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "qty": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "reason": {
+          "enum": [
+            "payment_failed",
+            "payment_timed_out"
+          ]
+        }
+      }
+    }
+  }
+}

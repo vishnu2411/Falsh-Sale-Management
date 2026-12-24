@@ -1,0 +1,37 @@
+# The only door in from the internet. Anything not listed here, such as /actuator, stays private.
+{$SITE_ADDRESS::80} {
+	request_body {
+		max_size 64KB
+	}
+
+	# Each route needs its own handle block. Caddy would otherwise run the final 404 first.
+	@catalog path_regexp ^/api/stores/[^/]+/products$
+	handle @catalog {
+		reverse_proxy catalog:8080
+	}
+
+	@inventory path /api/cart/reserve /api/eval/setup
+	handle @inventory {
+		reverse_proxy inventory:8080
+	}
+
+	@checkout path /api/checkout /api/orders/* /api/payments/webhook
+	handle @checkout {
+		reverse_proxy checkout:8080
+	}
+
+	handle {
+		header Content-Type application/json
+		respond `{"error":"not_found","message":"No such path","correlation_id":"{http.request.uuid}"}` 404
+	}
+
+	handle_errors 413 {
+		header Content-Type application/json
+		respond `{"error":"invalid_request","message":"The body is larger than 64 KB","correlation_id":"{http.request.uuid}"}`
+	}
+
+	handle_errors {
+		header Content-Type application/json
+		respond `{"error":"unavailable","message":"This part of the system is not answering","correlation_id":"{http.request.uuid}"}`
+	}
+}

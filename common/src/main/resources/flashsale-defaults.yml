@@ -1,0 +1,28 @@
+# Settings every service shares. Each service imports this file from its application.yml.
+spring:
+  threads:
+    virtual:
+      enabled: true
+  jackson:
+    property-naming-strategy: SNAKE_CASE
+  datasource:
+    hikari:
+      # Virtual threads make waiting cheap, so this pool is what limits work on the database.
+      maximum-pool-size: 20
+      connection-timeout: 3000
+server:
+  port: 8080
+  shutdown: graceful
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      probes:
+        enabled: true
+flashsale:
+  auth:
+    token-secret: ${AUTH_TOKEN_SECRET}
+    token-lifetime: 24h

@@ -1,0 +1,12 @@
+spring:
+  application:
+    name: catalog-service
+  config:
+    import: classpath:flashsale-defaults.yml
+  datasource:
+    url: ${DATABASE_URL}
+    username: ${DATABASE_USER}
+    password: ${DATABASE_PASSWORD}
+flashsale:
+  auth:
+    public-paths: /api/stores/*/products

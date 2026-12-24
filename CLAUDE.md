@@ -47,7 +47,28 @@ This repository is public. Secrets, the webhook signing secret included, come fr
 
 ## Commands
 
-None yet. Phase 1 adds the build, test and run commands here, once they have been run and work.
+Java 25 and Docker are required. Tests start their own PostgreSQL.
+
+| Command | Does |
+| --- | --- |
+| `mvn verify` | Builds everything and runs all tests |
+| `mvn -pl common,test-support,inventory-service verify` | One service and what it needs |
+| `npx @redocly/cli@2 lint contracts/openapi.yaml` | Checks the API file |
+| `scripts/make-env.sh` | Writes `.env` with random secrets. Leaves an existing one alone |
+| `docker compose up -d --build --wait` | Starts the whole system on port 80 |
+| `python3 scripts/smoke.py http://localhost` | Calls every endpoint. Update it whenever an endpoint changes |
+
+## Layout
+
+| Path | Holds |
+| --- | --- |
+| `contracts/` | OpenAPI file and event schemas. Change these before the code |
+| `common/` | Error bodies, correlation IDs, tokens, outbox. No business rules |
+| `catalog-service/`, `inventory-service/`, `checkout-service/`, `notification-worker/` | One module per service |
+| `test-support/` | HTTP client, PostgreSQL container and schema checks for tests |
+| `deploy/`, `scripts/` | Edge proxy, database creation, deployment, smoke test |
+
+`deploy/Caddyfile` lists every public path. A new endpoint is unreachable until it is added there.
 
 ## Skills
 
