@@ -58,6 +58,8 @@ Java 25 and Docker are required. Tests start their own PostgreSQL.
 | `docker compose up -d --build --wait` | Starts the whole system on port 80 |
 | `python3 scripts/smoke.py http://localhost` | Calls every endpoint. Update it whenever an endpoint changes |
 
+Load test for one popular product: `load/hot-product.js`, with its command at the top of the file.
+
 ## Layout
 
 | Path | Holds |
@@ -66,6 +68,7 @@ Java 25 and Docker are required. Tests start their own PostgreSQL.
 | `common/` | Error bodies, correlation IDs, tokens, outbox. No business rules |
 | `catalog-service/`, `inventory-service/`, `checkout-service/`, `notification-worker/` | One module per service |
 | `test-support/` | HTTP client, PostgreSQL container and schema checks for tests |
+| `load/` | k6 load tests |
 | `deploy/`, `scripts/` | Edge proxy, database creation, deployment, smoke test |
 
 `deploy/Caddyfile` lists every public path. A new endpoint is unreachable until it is added there.

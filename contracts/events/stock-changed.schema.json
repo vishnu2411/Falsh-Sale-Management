@@ -80,7 +80,7 @@
         "version": {
           "type": "integer",
           "minimum": 1,
-          "description": "Rises by one with each change to this store and product. Ignore an event that is not newer than the stored version"
+          "description": "Rises with each change to this store and product. Numbers can be skipped, because one event may cover several changes. Ignore an event that is not newer than the stored version"
         },
         "reason": {
           "enum": [

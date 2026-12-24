@@ -1,6 +1,5 @@
 package com.flashsale.inventory;
 
-import com.flashsale.common.Outbox;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -9,38 +8,26 @@ import org.springframework.transaction.annotation.Transactional;
 @Component
 class StockSeeder {
 
-    static final String STOCK_TOPIC = "inventory.stock.v1";
-
-    record StockChanged(String storeId, String productId, int initial, int available, int held, int sold,
-                        long version, String reason) {
-    }
-
     private final JdbcClient jdbc;
-    private final Outbox outbox;
+    private final StockTable stock;
 
-    StockSeeder(JdbcClient jdbc, Outbox outbox) {
+    StockSeeder(JdbcClient jdbc, StockTable stock) {
         this.jdbc = jdbc;
-        this.outbox = outbox;
+        this.stock = stock;
     }
 
     @Transactional
-    public void seed(String storeId, String productId, int units) {
-        // The version keeps rising when a product is seeded again. Starting over at 1 would make
-        // the catalog treat the new stock as older than what it already has.
-        long version = jdbc.sql("""
-                        INSERT INTO stock (store_id, product_id, initial, available, held, sold, version)
-                        VALUES (:storeId, :productId, :units, :units, 0, 0, 1)
-                        ON CONFLICT (store_id, product_id) DO UPDATE
-                        SET initial = excluded.initial, available = excluded.available, held = 0, sold = 0,
-                            version = stock.version + 1
-                        RETURNING version
+    public void seed(ProductKey product, int units) {
+        var counts = stock.reset(product, units);
+        // The reset already dropped the held units. Ending these stops a later confirm, release or expiry
+        // from moving units that belong to the new stock.
+        jdbc.sql("""
+                        UPDATE reservation SET status = 'RELEASED', ended_at = now()
+                        WHERE store_id = :storeId AND product_id = :productId AND status = 'HELD'
                         """)
-                .param("storeId", storeId)
-                .param("productId", productId)
-                .param("units", units)
-                .query(Long.class)
-                .single();
-        outbox.add(STOCK_TOPIC, storeId + ":" + productId, "StockChanged", 1,
-                new StockChanged(storeId, productId, units, units, 0, 0, version, "seeded"));
+                .param("storeId", product.storeId())
+                .param("productId", product.productId())
+                .update();
+        stock.announce(product, counts, "seeded");
     }
 }

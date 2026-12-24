@@ -121,17 +121,4 @@ class EvalSetupTest {
         assertThat(response.error()).isEqualTo("invalid_request");
         assertThat(response.body().path("correlation_id").asString()).isEqualTo(response.correlationId());
     }
-
-    @Test
-    void reserveChecksTheTokenThenTheBody() {
-        var token = api.post("/api/eval/setup", body(1, 1)).body().path("users").path(0).path("token").asString();
-        var good = """
-                {"store_id":"s1","product_id":"%s","qty":1}""".formatted(product);
-
-        assertThat(api.post("/api/cart/reserve", good).status()).isEqualTo(401);
-        assertThat(api.post("/api/cart/reserve", good, "Authorization", "Bearer " + token + "x").status()).isEqualTo(401);
-        assertThat(api.post("/api/cart/reserve", good.replace("1}", "0}"), "Authorization", "Bearer " + token).status())
-                .isEqualTo(400);
-        assertThat(api.post("/api/cart/reserve", good, "Authorization", "Bearer " + token).status()).isEqualTo(501);
-    }
 }

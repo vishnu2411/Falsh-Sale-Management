@@ -1,3 +1,10 @@
+# Caddy keeps 32 idle connections per service by default. In a spike it would open and close thousands instead.
+(reuse_connections) {
+	transport http {
+		keepalive_idle_conns_per_host 2048
+	}
+}
+
 # The only door in from the internet. Anything not listed here, such as /actuator, stays private.
 {$SITE_ADDRESS::80} {
 	request_body {
@@ -7,17 +14,23 @@
 	# Each route needs its own handle block. Caddy would otherwise run the final 404 first.
 	@catalog path_regexp ^/api/stores/[^/]+/products$
 	handle @catalog {
-		reverse_proxy catalog:8080
+		reverse_proxy catalog:8080 {
+			import reuse_connections
+		}
 	}
 
 	@inventory path /api/cart/reserve /api/eval/setup
 	handle @inventory {
-		reverse_proxy inventory:8080
+		reverse_proxy inventory:8080 {
+			import reuse_connections
+		}
 	}
 
 	@checkout path /api/checkout /api/orders/* /api/payments/webhook
 	handle @checkout {
-		reverse_proxy checkout:8080
+		reverse_proxy checkout:8080 {
+			import reuse_connections
+		}
 	}
 
 	handle {

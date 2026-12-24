@@ -51,7 +51,9 @@ paths:
       operationId: reserve
       tags: [cart]
       summary: Hold stock for the calling user
-      description: Not built yet. Phase 2 builds it.
+      description: |
+        Holds the units until `expires_at`. If they are not bought by then they go back on sale.
+        Each successful call makes a new reservation, so retry only after an error.
       parameters:
         - $ref: '#/components/parameters/CorrelationId'
       requestBody:
@@ -69,13 +71,13 @@ paths:
               schema: {$ref: '#/components/schemas/Reservation'}
         '400': {$ref: '#/components/responses/BadRequest'}
         '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
         '409':
           description: Sold out, or fewer units left than requested
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Error'}
         '429': {$ref: '#/components/responses/TooManyRequests'}
-        '501': {$ref: '#/components/responses/NotBuiltYet'}
   /api/checkout:
     post:
       operationId: checkout
@@ -178,7 +180,8 @@ paths:
       tags: [evaluation]
       summary: Seed one product's stock and create test users
       description: |
-        Calling it again for the same store and product replaces the stock. Returns 404 when the
+        Calling it again for the same store and product replaces the stock and cancels its open
+        reservations. Returns 404 when the
         environment flag is off.
       security: []
       parameters:
@@ -293,7 +296,7 @@ components:
         qty: {type: integer, minimum: 1, maximum: 1000}
     Reservation:
       type: object
-      required: [reservation_id]
+      required: [reservation_id, expires_at]
       properties:
         reservation_id: {$ref: '#/components/schemas/Id'}
         expires_at: {type: string, format: date-time}

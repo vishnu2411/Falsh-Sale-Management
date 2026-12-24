@@ -15,7 +15,7 @@ description: Rules for Kafka events, the outbox and consumers. Use before adding
 ## Event shape
 
 - Every event has a unique event ID, type, schema version, time, correlation ID and key.
-- Stock events also carry a version that rises by one for each change to that store and product.
+- Stock events also carry a version that rises with every change to that store and product. One event may cover several changes, so versions can skip numbers.
 - Update the event's JSON Schema in the same commit. Adding an optional field is safe. For anything else, create a new schema version and keep reading the old one, because replay will meet old events.
 
 ## Consuming
