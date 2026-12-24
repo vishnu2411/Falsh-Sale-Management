@@ -1,0 +1,15 @@
+spring:
+  application:
+    name: inventory-service
+  config:
+    import: classpath:flashsale-defaults.yml
+  datasource:
+    url: ${DATABASE_URL}
+    username: ${DATABASE_USER}
+    password: ${DATABASE_PASSWORD}
+flashsale:
+  auth:
+    public-paths: /api/eval/setup
+  eval:
+    # The setup endpoint can reset stock, so it stays off unless someone turns it on.
+    enabled: ${EVAL_SETUP_ENABLED:false}

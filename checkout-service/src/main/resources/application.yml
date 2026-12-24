@@ -1,0 +1,11 @@
+spring:
+  application:
+    name: checkout-service
+  config:
+    import: classpath:flashsale-defaults.yml
+flashsale:
+  auth:
+    public-paths: /api/payments/webhook
+  payments:
+    webhook-secret: ${PAYMENT_WEBHOOK_SECRET}
+    webhook-tolerance: 5m

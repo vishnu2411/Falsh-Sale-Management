@@ -33,4 +33,5 @@ These are our assumptions until the organisers say otherwise.
 | Who sends webhooks during tests | Both work: our mock provider pays automatically, and any correctly signed webhook is accepted |
 | Whether `users` in setup is a count | It is a count |
 | Calling setup twice for one product | Resets the stock and cancels old reservations |
+| Whether reserve and checkout succeed with 200 or 201 | 201 |
 | How long the deployment must stay up | Unknown |

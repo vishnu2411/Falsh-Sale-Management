@@ -1,0 +1,128 @@
+name: flash-sale
+
+x-service: &service
+  restart: unless-stopped
+  mem_limit: 768m
+  logging: &logging
+    driver: json-file
+    options: {max-size: 20m, max-file: "3"}
+
+x-service-env: &service-env
+  AUTH_TOKEN_SECRET: ${AUTH_TOKEN_SECRET:?run scripts/make-env.sh first}
+  LOGGING_STRUCTURED_FORMAT_CONSOLE: ecs
+
+services:
+  edge:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    mem_limit: 256m
+    logging: *logging
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-:80}
+    ports: ["${HTTP_PORT:-80}:80", "${HTTPS_PORT:-443}:443", "${HTTPS_PORT:-443}:443/udp"]
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+
+  catalog:
+    <<: *service
+    build: {context: ., args: {SERVICE: catalog-service}}
+    environment:
+      <<: *service-env
+      DATABASE_URL: jdbc:postgresql://postgres:5432/catalog
+      DATABASE_USER: catalog
+      DATABASE_PASSWORD: ${CATALOG_DB_PASSWORD:?}
+    depends_on: {postgres: {condition: service_healthy}}
+
+  inventory:
+    <<: *service
+    build: {context: ., args: {SERVICE: inventory-service}}
+    environment:
+      <<: *service-env
+      DATABASE_URL: jdbc:postgresql://postgres:5432/inventory
+      DATABASE_USER: inventory
+      DATABASE_PASSWORD: ${INVENTORY_DB_PASSWORD:?}
+      EVAL_SETUP_ENABLED: ${EVAL_SETUP_ENABLED:-false}
+    depends_on: {postgres: {condition: service_healthy}}
+
+  checkout:
+    <<: *service
+    build: {context: ., args: {SERVICE: checkout-service}}
+    environment:
+      <<: *service-env
+      PAYMENT_WEBHOOK_SECRET: ${PAYMENT_WEBHOOK_SECRET:?}
+
+  notifications:
+    <<: *service
+    build: {context: ., args: {SERVICE: notification-worker}}
+    environment:
+      <<: *service-env
+
+  postgres:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    mem_limit: 2g
+    shm_size: 256m
+    logging: *logging
+    command: postgres -c max_connections=200 -c shared_buffers=512MB
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      CATALOG_DB_PASSWORD: ${CATALOG_DB_PASSWORD:?}
+      INVENTORY_DB_PASSWORD: ${INVENTORY_DB_PASSWORD:?}
+      CHECKOUT_DB_PASSWORD: ${CHECKOUT_DB_PASSWORD:?}
+      NOTIFICATIONS_DB_PASSWORD: ${NOTIFICATIONS_DB_PASSWORD:?}
+    volumes:
+      - postgres-data:/var/lib/postgresql
+      - ./deploy/create-databases.sh:/docker-entrypoint-initdb.d/create-databases.sh:ro
+    healthcheck:
+      # Over TCP, because the temporary server that runs the first set-up listens only on a socket.
+      test: pg_isready -h 127.0.0.1 -U postgres
+      interval: 3s
+      retries: 20
+
+  # Used from Phase 3.
+  kafka:
+    image: apache/kafka:4.3.0
+    restart: unless-stopped
+    mem_limit: 1g
+    logging: *logging
+    environment:
+      KAFKA_HEAP_OPTS: -Xms512m -Xmx512m
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      # There is one broker, so nothing can be replicated.
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      # A misspelled topic name should fail, not create a new topic.
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+    volumes: ["kafka-data:/var/lib/kafka/data"]
+    healthcheck:
+      test: /opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 > /dev/null
+      interval: 10s
+      timeout: 10s
+      start_period: 30s
+      retries: 10
+
+  # Used from Phase 5. Holds nothing that cannot be rebuilt, so it writes nothing to disk.
+  redis:
+    image: redis:8-alpine
+    restart: unless-stopped
+    mem_limit: 256m
+    logging: *logging
+    command: redis-server --save "" --appendonly no --maxmemory 192mb --maxmemory-policy volatile-lru
+    healthcheck:
+      test: redis-cli ping
+      interval: 5s
+      retries: 10
+
+volumes:
+  caddy-data:
+  postgres-data:
+  kafka-data:

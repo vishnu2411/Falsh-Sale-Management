@@ -18,6 +18,9 @@ Performance statements here are expectations until Phase 6 measures them.
 | 10 | One server with Docker Compose | Decided: free hosting only |
 | 11 | Restock suggestions as the bonus | Decided |
 | 12 | One repository, one write-up per phase | Decided: write-ups |
+| 13 | Signed user tokens, checked by each service | Working choice |
+| 14 | Stock events carry full counts | Working choice |
+| 15 | One edge proxy with a list of public paths | Working choice |
 
 ## 1. Java and Spring Boot
 
@@ -88,3 +91,22 @@ Performance statements here are expectations until Phase 6 measures them.
 
 **Why:** One command can build and run everything, and each phase's reasoning is written while it is fresh.
 **We give up:** Separate release cycles per service. Service boundaries depend on discipline and separate databases.
+
+## 13. Signed user tokens, checked by each service
+
+**Instead of:** Sessions in a database, or a separate login service.
+**Why:** Checking a token needs no lookup and no call to another service, which matters most during the spike.
+**We give up:** Cancelling a token early. All services also share one signing key, so a leak from any of them exposes them all.
+**Change it when:** Real customers use the system. Then a login service should hold a private key, and the others only a public one.
+
+## 14. Stock events carry full counts
+
+**Instead of:** Events that say only what changed, such as "minus one".
+**Why:** The newest event alone gives the right answer, so a repeated or missed event cannot make the catalog drift.
+**We give up:** Slightly larger events. Sales velocity has to come from order events.
+
+## 15. One edge proxy with a list of public paths
+
+**Instead of:** Exposing each service, or a gateway written in Spring.
+**Why:** HTTPS is automatic, and anything not listed stays private, health and metrics pages included.
+**We give up:** A new endpoint needs a second change, in `deploy/Caddyfile`. Rate limits per user have to live in the services.

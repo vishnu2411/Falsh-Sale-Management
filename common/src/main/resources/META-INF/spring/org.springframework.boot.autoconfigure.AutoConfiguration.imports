@@ -1,0 +1,2 @@
+com.flashsale.common.CommonAutoConfiguration
+com.flashsale.common.OutboxAutoConfiguration
