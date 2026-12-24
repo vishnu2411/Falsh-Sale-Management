@@ -1,6 +1,6 @@
 # Phase 3: events and read model
 
-**Finished:** 24 December 2026. Not yet deployed. **Requirements covered:** M4.
+**Finished:** 24 December 2026, deployed the same day. **Requirements covered:** M4.
 
 The product list now shows real stock and follows every reservation within about half a second. Events travel through Kafka, nothing is lost when a part fails, and the list can be rebuilt from Kafka at any time.
 
@@ -74,6 +74,8 @@ The runs below used 200 buyers spread over 200 products, with the load generator
 | Restarted PostgreSQL during the sale | 37 requests failed and 10,540 succeeded. No events were set aside | 0 |
 | Emptied the product list and rebuilt it | 201 products back in 4.5 seconds | 0 |
 | Started the services with Kafka stopped | Reservations worked. Events were sent after Kafka started | 0 |
+
+On the deployed server, all 18 smoke checks passed on 24 December 2026. The product list showed a new reservation after 1.0 second, measured from outside over the internet.
 
 ## Known limits
 

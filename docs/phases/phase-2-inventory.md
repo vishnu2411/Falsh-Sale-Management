@@ -1,6 +1,6 @@
 # Phase 2: inventory
 
-**Finished:** 24 December 2026. Not yet deployed. **Requirements covered:** M2.
+**Finished:** 24 December 2026, deployed the same day. **Requirements covered:** M2.
 
 Buyers can now reserve stock. A reservation holds the units for 2 minutes, then puts them back on sale if nobody pays. 1,000 simultaneous buyers of 100 units get exactly 100 reservations.
 
