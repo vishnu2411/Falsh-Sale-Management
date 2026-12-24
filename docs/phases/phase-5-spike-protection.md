@@ -1,6 +1,6 @@
 # Phase 5: spike protection
 
-**Finished:** 24 December 2026. **Requirements covered:** M5.
+**Finished:** 24 December 2026, deployed the same day. **Requirements covered:** M5.
 
 The system now protects itself when far more people arrive than it can serve. It refuses extra work quickly and says when to come back, and the product list stays up when other parts are slow or down.
 
@@ -50,7 +50,7 @@ Every 429 has `Retry-After`, and its `error` field says which limit was hit.
 
 ## Problems and races found
 
-- **The front door ran out of memory.** With 4,000 buyers, Caddy went over its 256 MB limit and was killed five times, which took the whole site down each time. It now has 1 GB and used about 420 MB in the same test. The live server has the old limit until this phase is deployed.
+- **The front door ran out of memory.** With 4,000 buyers, Caddy went over its 256 MB limit and was killed five times, which took the whole site down each time. It now has 1 GB and used about 420 MB in the same test.
 - **A programming mistake looked like a Redis outage.** The guard caught every error, so a wrong type conversion was logged as "Redis is not available" and cached lists were never refreshed. A test found it. The guard now catches only errors from Redis itself.
 - **Returned units could stay hidden.** One request sees zero, units come back and clear the memory, and then the first request marks the product as sold out again. A counter of returns now stops this, and a test covers it.
 - **The waiting room opened and closed about once a second or two.** It now closes only when the crowd is half the size that opened it.
@@ -103,6 +103,8 @@ The first run came straight after a heavy load, while the machine was still catc
 With the limit, orders finish sooner because payment results get their turn. This is a small sample.
 
 With 200 buyers and Redis killed during the sale, 1,835 orders were confirmed, 1,835 units sold and 1,835 payments kept, with 0 mismatches.
+
+On the deployed server, all 27 smoke checks passed on 24 December 2026, including the cache and the per-user limit. The load runs above have not been repeated there yet.
 
 ## Known limits
 
