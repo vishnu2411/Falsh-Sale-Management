@@ -1,6 +1,6 @@
 # Phase 4: checkout and payments
 
-**Finished:** 24 December 2026. Not yet deployed. **Requirements covered:** M3.
+**Finished:** 24 December 2026, deployed the same day. **Requirements covered:** M3.
 
 A buyer can now buy. Checkout turns a reservation into an order, a mock provider charges for it, and the order becomes `CONFIRMED`. When a payment fails or never comes, the stock goes back on sale. When money arrives too late, it is refunded.
 
@@ -79,6 +79,8 @@ Each simulated buyer reserved, sent every checkout twice at the same moment, and
 The rest of the orders were declined payments. Their stock returned, and in the third run it was sold again.
 
 With 200 buyers, checkout answered in 115 ms (median) and 342 ms (p95), and an order took 2.1 seconds from start to end. About half of that is the mock provider's delay.
+
+On the deployed server, all 24 smoke checks passed on 24 December 2026. A purchase was confirmed 1.0 second after checkout.
 
 ## Known limits
 
