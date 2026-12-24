@@ -1,7 +1,8 @@
 package com.flashsale.inventory;
 
-import io.micrometer.core.instrument.Metrics;
+import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Tags;
+import io.micrometer.core.instrument.binder.MeterBinder;
 import java.util.function.ToLongFunction;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -9,7 +10,7 @@ import org.springframework.stereotype.Component;
 
 /** Adds up all stock now and then, for the dashboard. "Oversold" must always be 0. */
 @Component
-class StockMonitor {
+class StockMonitor implements MeterBinder {
 
     private record Totals(long available, long held, long sold, long oversold) {
     }
@@ -19,14 +20,18 @@ class StockMonitor {
 
     StockMonitor(JdbcClient jdbc) {
         this.jdbc = jdbc;
-        gauge("available", Totals::available);
-        gauge("held", Totals::held);
-        gauge("sold", Totals::sold);
-        Metrics.gauge("flashsale.stock.oversold", this, it -> it.totals.oversold());
     }
 
-    private void gauge(String state, ToLongFunction<Totals> value) {
-        Metrics.gauge("flashsale.stock.level", Tags.of("state", state), this,
+    @Override
+    public void bindTo(MeterRegistry meters) {
+        gauge(meters, "available", Totals::available);
+        gauge(meters, "held", Totals::held);
+        gauge(meters, "sold", Totals::sold);
+        meters.gauge("flashsale.stock.oversold", this, it -> it.totals.oversold());
+    }
+
+    private void gauge(MeterRegistry meters, String state, ToLongFunction<Totals> value) {
+        meters.gauge("flashsale.stock.level", Tags.of("state", state), this,
                 it -> value.applyAsLong(it.totals));
     }
 

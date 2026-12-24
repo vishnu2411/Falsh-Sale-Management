@@ -2,8 +2,9 @@ package com.flashsale.inventory;
 
 import com.flashsale.common.BusyException;
 import com.flashsale.common.RedisGuard;
-import io.micrometer.core.instrument.Metrics;
+import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Tags;
+import io.micrometer.core.instrument.binder.MeterBinder;
 import java.time.Duration;
 import java.util.List;
 import java.util.Set;
@@ -25,7 +26,7 @@ import org.springframework.stereotype.Component;
  * <p>Tickets are in Redis. Without Redis the room lets everyone in, and ReservationQueue still limits the crowd.
  */
 @Component
-class WaitingRoom {
+class WaitingRoom implements MeterBinder {
 
     /**
      * @param opensAt        how many requests for one product may wait before the room opens
@@ -74,7 +75,11 @@ class WaitingRoom {
         this.redis = redis;
         this.guard = guard;
         this.settings = settings;
-        Metrics.gaugeCollectionSize("flashsale.waiting.rooms.open", Tags.empty(), open);
+    }
+
+    @Override
+    public void bindTo(MeterRegistry meters) {
+        meters.gaugeCollectionSize("flashsale.waiting.rooms.open", Tags.empty(), open);
     }
 
     /**

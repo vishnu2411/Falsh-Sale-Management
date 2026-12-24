@@ -1,12 +1,13 @@
 package com.flashsale.common;
 
-import io.micrometer.core.instrument.Metrics;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.binder.MeterBinder;
 import java.util.concurrent.TimeUnit;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.scheduling.annotation.Scheduled;
 
 /** Shows how far sending is behind. A growing outbox is the first sign that Kafka or the relay has a problem. */
-class OutboxMonitor {
+class OutboxMonitor implements MeterBinder {
 
     private record Backlog(long events, double oldestSeconds) {
     }
@@ -16,8 +17,12 @@ class OutboxMonitor {
 
     OutboxMonitor(JdbcClient jdbc) {
         this.jdbc = jdbc;
-        Metrics.gauge("flashsale.outbox.waiting", this, it -> it.backlog.events());
-        Metrics.gauge("flashsale.outbox.oldest.seconds", this, it -> it.backlog.oldestSeconds());
+    }
+
+    @Override
+    public void bindTo(MeterRegistry meters) {
+        meters.gauge("flashsale.outbox.waiting", this, it -> it.backlog.events());
+        meters.gauge("flashsale.outbox.oldest.seconds", this, it -> it.backlog.oldestSeconds());
     }
 
     @Scheduled(fixedDelay = 5, timeUnit = TimeUnit.SECONDS)
