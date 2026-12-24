@@ -2,7 +2,7 @@
 
 A flash-sale backend for a grocery company with 500 dark stores. At 8 PM it releases 50,000 units of 20 products. The system must never sell more than it has, stay up through the spike, and keep the app's stock figures within seconds of the truth.
 
-**Status:** Phase 3 (events and read model) is done. Reserving works, and the product list follows it through Kafka. Checking out returns 501 until Phase 4.
+**Status:** Phase 4 (checkout) is done. Buying works from reservation to confirmed order, with mock payments that sometimes fail. Limits for the 8 PM spike come in Phase 5.
 
 | Read this | For |
 | --- | --- |

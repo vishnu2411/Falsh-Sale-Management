@@ -65,11 +65,30 @@ check("reserve refuses more than is left", call("POST", "/api/cart/reserve", {**
 check("reserve does not know the product", call("POST", "/api/cart/reserve", {**reserve, "product_id": "none"}, auth), 404, *ERROR)
 check("checkout needs a token", call("POST", "/api/checkout", checkout, {"Idempotency-Key": "k"}), 401, *ERROR)
 check("checkout needs an Idempotency-Key", call("POST", "/api/checkout", checkout, auth), 400, *ERROR)
-check("checkout is not built yet", call("POST", "/api/checkout", checkout, {**auth, "Idempotency-Key": "k"}), 501, *ERROR)
+check("checkout does not know the reservation", call("POST", "/api/checkout", checkout, {**auth, "Idempotency-Key": "k"}), 404, *ERROR)
+
+# The mock provider declines a few payments on purpose, so allow another try.
+for attempt in range(5):
+    held = call("POST", "/api/cart/reserve", reserve, auth)[1]["reservation_id"]
+    buy, key = {"reservation_id": held}, {**auth, "Idempotency-Key": held}
+    order = check("checkout makes an order", call("POST", "/api/checkout", buy, key), 201, "id", "status")
+    again = check("checkout can be repeated", call("POST", "/api/checkout", buy, key), 201, "id")
+    failures += again["id"] != order["id"]
+    status, started = order["status"], time.time()
+    while status not in ("CONFIRMED", "CANCELLED", "REFUNDED") and time.time() - started < 60:
+        time.sleep(0.2)
+        status = call("GET", "/api/orders/" + order["id"], None, auth)[1]["status"]
+    print(f"     order ended as {status} after {time.time() - started:.1f} s")
+    if status == "CONFIRMED":
+        break
+failures += status != "CONFIRMED"
+print(f"{'ok  ' if status == 'CONFIRMED' else 'FAIL'} a paid order is confirmed")
+check("a key cannot be reused for something else", call("POST", "/api/checkout", {"reservation_id": order["id"]}, key), 422, *ERROR)
+check("orders are private", call("GET", "/api/orders/" + order["id"], None, {"Authorization": "Bearer " + users[1]["token"]}), 404, *ERROR)
 check("orders need a token", call("GET", "/api/orders/none"), 401, *ERROR)
 check("unknown order", call("GET", "/api/orders/none", None, auth), 404, *ERROR)
 
-webhook = b'{"event_id":"smoke-test","order_id":"none","status":"succeeded"}'
+webhook = json.dumps({"event_id": "smoke-test", "order_id": order["id"], "status": "succeeded"}).encode()
 now = str(int(time.time()))
 
 
@@ -79,9 +98,10 @@ def signature(secret):
 
 check("webhook rejects a wrong signature", call("POST", "/api/payments/webhook", webhook, signature("wrong")), 401, *ERROR)
 if os.environ.get("PAYMENT_WEBHOOK_SECRET"):
-    check("signed webhook is not built yet",
-          call("POST", "/api/payments/webhook", webhook, signature(os.environ["PAYMENT_WEBHOOK_SECRET"])), 501, *ERROR)
+    check("a repeated webhook is accepted",
+          call("POST", "/api/payments/webhook", webhook, signature(os.environ["PAYMENT_WEBHOOK_SECRET"])), 200, "received")
 check("internal paths stay private", call("GET", "/actuator/health"), 404, *ERROR)
+check("internal calls stay private", call("POST", f"/internal/reservations/{held}/checkout", None, auth), 404, *ERROR)
 
 echoed = call("GET", "/api/stores/smoke-test/products", None, {"X-Correlation-ID": "smoke-1"})[2].get("X-Correlation-ID")
 failures += echoed != "smoke-1"

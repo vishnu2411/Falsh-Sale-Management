@@ -50,7 +50,7 @@ class NotificationApplicationTest {
     }
 
     List<String> messages() {
-        return jdbc.sql("SELECT message FROM notification WHERE user_id = ? ORDER BY order_id").param(user)
+        return jdbc.sql("SELECT message FROM notification WHERE user_id = ? ORDER BY order_id, kind").param(user)
                 .query(String.class).list();
     }
 
@@ -63,11 +63,13 @@ class NotificationApplicationTest {
     void tellsEachCustomerOnceHoweverOftenTheEventArrives() throws Exception {
         var confirmed = event("OrderConfirmed", "order-confirmed", "o1-" + user, "");
         send(confirmed, confirmed, "not json", confirmed,
+                event("OrderCancelled", "order-cancelled", "o2-" + user, ",\"reason\":\"payment_timed_out\",\"refunded\":false"),
                 event("OrderCancelled", "order-cancelled", "o2-" + user,
                         ",\"reason\":\"out_of_stock_after_payment\",\"refunded\":true"));
 
         await().atMost(Duration.ofSeconds(40)).untilAsserted(() -> assertThat(messages()).containsExactly(
-                "Your order is confirmed. Items: 2.", "Your order was cancelled. Your payment was refunded."));
+                "Your order is confirmed. Items: 2.", "Your order was cancelled.",
+                "Your order was cancelled. Your payment was refunded."));
         assertThat(KafkaTestContainer.read(broker, "notifications.dead-letters.v1"))
                 .filteredOn(message -> user.equals(message.key())).hasSize(1);
     }

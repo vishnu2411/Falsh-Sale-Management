@@ -3,8 +3,7 @@ info:
   title: Flash Sale API
   version: 1.0.0
   description: |
-    Public API for the flash sale. Operations marked "Not built yet" check the token and the
-    request, then return 501 until the phase that builds them.
+    Public API for the flash sale.
   license:
     name: Proprietary
     identifier: LicenseRef-Proprietary
@@ -78,16 +77,16 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/Error'}
         '429': {$ref: '#/components/responses/TooManyRequests'}
+        '503': {$ref: '#/components/responses/Unavailable'}
   /api/checkout:
     post:
       operationId: checkout
       tags: [orders]
       summary: Turn a reservation into an order and start payment
       description: |
-        Not built yet. Phase 4 builds it.
-
         Safe to retry. The same `Idempotency-Key` and body return the original order. One reservation
-        never produces two orders, even with different keys.
+        never produces two orders, even with different keys. Starting a checkout keeps the stock held
+        while the payment is under way.
       parameters:
         - $ref: '#/components/parameters/IdempotencyKey'
         - $ref: '#/components/parameters/CorrelationId'
@@ -118,13 +117,12 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/Error'}
         '429': {$ref: '#/components/responses/TooManyRequests'}
-        '501': {$ref: '#/components/responses/NotBuiltYet'}
+        '503': {$ref: '#/components/responses/Unavailable'}
   /api/orders/{orderId}:
     get:
       operationId: getOrder
       tags: [orders]
       summary: Read one of the calling user's orders
-      description: No orders exist until Phase 4, so every ID returns 404 for now.
       parameters:
         - name: orderId
           in: path
@@ -147,9 +145,8 @@ paths:
       tags: [payments]
       summary: Receive a payment result
       description: |
-        The signature is checked now. Handling the result is not built yet; Phase 4 builds it.
-
-        Safe to deliver more than once. The signature covers the exact bytes of the body, and a
+        Safe to deliver more than once, and in any order. A payment that succeeds after its order was
+        cancelled is refunded. The signature covers the exact bytes of the body, and a
         timestamp more than 5 minutes from the server's clock is refused.
       security:
         - webhookSignature: []
@@ -173,7 +170,6 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/Error'}
         '404': {$ref: '#/components/responses/NotFound'}
-        '501': {$ref: '#/components/responses/NotBuiltYet'}
   /api/eval/setup:
     post:
       operationId: evalSetup
@@ -251,8 +247,8 @@ components:
       content:
         application/json:
           schema: {$ref: '#/components/schemas/Error'}
-    TooManyRequests:
-      description: The system is shedding load. Nothing was changed, so retry after the given time
+    Unavailable:
+      description: Another part of the system is not answering. Send the same request again after the given time
       headers:
         Retry-After:
           description: Whole seconds to wait
@@ -260,8 +256,12 @@ components:
       content:
         application/json:
           schema: {$ref: '#/components/schemas/Error'}
-    NotBuiltYet:
-      description: The request was valid, but this phase does not handle it yet
+    TooManyRequests:
+      description: The system is shedding load. Nothing was changed, so retry after the given time
+      headers:
+        Retry-After:
+          description: Whole seconds to wait
+          schema: {type: integer, minimum: 1}
       content:
         application/json:
           schema: {$ref: '#/components/schemas/Error'}
@@ -312,19 +312,24 @@ components:
         id: {$ref: '#/components/schemas/Id'}
         status:
           type: string
-          enum: [PENDING_PAYMENT, CONFIRMED, CANCELLED, REFUNDED]
+          enum: [PENDING_PAYMENT, PAID, CONFIRMED, CANCELLED, REFUNDING, REFUNDED]
+          description: |
+            PAID lasts a moment, until inventory turns the held stock into a sale. The final ones are
+            CONFIRMED, CANCELLED and REFUNDED, and a late payment can still turn CANCELLED into REFUNDED.
         reservation_id: {$ref: '#/components/schemas/Id'}
     PaymentResult:
       type: object
       description: Our own design. The brief does not define this body
-      required: [event_id, order_id, status]
+      required: [order_id, status]
       properties:
-        event_id: {type: string, description: Unique per payment result. A repeat is ignored}
+        event_id: {type: string, description: For tracing. Repeats are recognised by the order's status}
         order_id: {$ref: '#/components/schemas/Id'}
         payment_id: {type: string}
         status:
           type: string
-          enum: [succeeded, failed]
+          description: |
+            `succeeded` or `failed`. Because the brief does not define this field, `success`, `paid`,
+            `completed`, `failure` and `declined` are understood too.
     Received:
       type: object
       required: [received]

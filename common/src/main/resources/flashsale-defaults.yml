@@ -9,7 +9,7 @@ spring:
   datasource:
     hikari:
       # Virtual threads make waiting cheap, so this pool is what limits work on the database.
-      maximum-pool-size: 20
+      maximum-pool-size: 25
       connection-timeout: 3000
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
@@ -38,6 +38,9 @@ server:
     accept-count: 4096
     # Never close a busy connection after a fixed number of requests. The edge could be sending on it at that moment.
     max-keep-alive-requests: -1
+    # Longer than any caller keeps an idle connection, the edge's 2 minutes included. Otherwise we could close one
+    # just as the caller sends on it.
+    keep-alive-timeout: 150s
   port: 8080
   shutdown: graceful
 management:

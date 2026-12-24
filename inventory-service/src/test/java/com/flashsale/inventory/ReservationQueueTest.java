@@ -26,7 +26,7 @@ class ReservationQueueTest {
 
     ReservationQueue queue(int maxWaiting) {
         return new ReservationQueue(reservations,
-                new ReservationProperties(Duration.ofMinutes(1), 200, maxWaiting, 4, Duration.ofSeconds(1)));
+                new ReservationProperties(Duration.ofMinutes(1), Duration.ofMinutes(1), 200, maxWaiting, 4, Duration.ofSeconds(1)));
     }
 
     @Test

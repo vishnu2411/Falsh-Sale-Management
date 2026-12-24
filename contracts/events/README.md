@@ -2,8 +2,6 @@
 
 Services tell each other what happened through Kafka. Each event is saved in the sender's outbox in the same database transaction as the change it describes, then sent by a relay.
 
-Inventory's events are live. The checkout events arrive in Phase 4.
-
 Each consumer also has its own dead-letter topic, such as `catalog.dead-letters.v1`, for events it cannot handle.
 
 | Topic | Key | Events | Sent by | Read by |

@@ -3,9 +3,32 @@ spring:
     name: checkout-service
   config:
     import: classpath:flashsale-defaults.yml
+  datasource:
+    url: ${DATABASE_URL}
+    username: ${DATABASE_USER}
+    password: ${DATABASE_PASSWORD}
+  kafka:
+    consumer:
+      group-id: checkout
+    listener:
+      concurrency: 3
 flashsale:
+  outbox:
+    enabled: true
   auth:
     public-paths: /api/payments/webhook
+  inventory-url: ${INVENTORY_URL:http://localhost:8081}
   payments:
     webhook-secret: ${PAYMENT_WEBHOOK_SECRET}
     webhook-tolerance: 5m
+    # An order not paid by then is cancelled. Inventory holds the stock a little longer than this.
+    timeout: 60s
+    # How the stand-in payment provider behaves. Shares are from 0 to 1.
+    mock:
+      min-delay: 200ms
+      max-delay: 2s
+      declined: ${PAYMENT_DECLINED_SHARE:0.05}
+      # Webhooks that never arrive the first time. The provider tries again later.
+      lost: ${PAYMENT_LOST_SHARE:0.1}
+      # Webhooks that arrive twice at the same moment.
+      repeated: ${PAYMENT_REPEATED_SHARE:0.1}

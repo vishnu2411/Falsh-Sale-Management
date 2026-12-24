@@ -1,12 +1,12 @@
 package com.flashsale.notification;
 
+import com.flashsale.common.CorrelationId;
 import com.flashsale.common.EventReader;
 import com.flashsale.common.Topics;
 import java.util.UUID;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.slf4j.MDC;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Component;
@@ -39,7 +39,7 @@ class OrderListener {
     @KafkaListener(topics = Topics.ORDERS)
     void receive(ConsumerRecord<String, String> message) {
         var event = events.read(message);
-        try (var ignored = MDC.putCloseable("correlation_id", event.correlationId())) {
+        try (var ignored = CorrelationId.use(event.correlationId())) {
             switch (event.type()) {
                 case "OrderConfirmed" -> {
                     var order = events.data(event, 1, OrderEnded.class);
@@ -47,8 +47,10 @@ class OrderListener {
                 }
                 case "OrderCancelled" -> {
                     var order = events.data(event, 1, OrderEnded.class);
-                    tell(event.eventId(), "cancelled", order, "Your order was cancelled."
-                            + (Boolean.TRUE.equals(order.refunded()) ? " Your payment was refunded." : ""));
+                    // A payment can arrive after an order was cancelled. The refund is then news of its own.
+                    boolean refunded = Boolean.TRUE.equals(order.refunded());
+                    tell(event.eventId(), refunded ? "refunded" : "cancelled", order, "Your order was cancelled."
+                            + (refunded ? " Your payment was refunded." : ""));
                 }
                 default -> log.debug("Nothing to say about {}", event.type());
             }

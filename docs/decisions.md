@@ -26,6 +26,9 @@ Performance statements here are expectations unless they link to a measurement.
 | 18 | At-least-once events, made harmless by consumers | Working choice |
 | 19 | Compact the stock topic | Working choice |
 | 20 | Retry outages forever, set bad events aside | Working choice |
+| 21 | One direct call between services | Working choice |
+| 22 | Late money is refunded, paid orders may retake stock | Working choice |
+| 23 | The mock payment provider lives inside checkout | Working choice |
 
 ## 1. Java and Spring Boot
 
@@ -148,3 +151,22 @@ Performance statements here are expectations unless they link to a measurement.
 **Why:** During a database outage every event fails. A fixed limit would push good events into the dead-letter topic. An unreadable event will never succeed, so retrying it only delays the others.
 **We give up:** Progress during an outage. The product list stays available but gets older.
 **Change it when:** Consumers depend on something that fails for only some events.
+
+## 21. One direct call between services
+
+**Instead of:** Only events, or direct calls for every step.
+**Why:** Checkout must know at once whether a reservation is open and belongs to the caller. It passes on the user's own token, so inventory checks the owner itself. Every later step goes through Kafka and survives an outage.
+**We give up:** Checkout does not work while inventory is down. It answers 503, and browsing carries on.
+
+## 22. Late money is refunded, paid orders may retake stock
+
+**Instead of:** Always refunding, or always trying to sell again.
+**Why:** While an order is still open, the customer expects the goods, so inventory sells from what is left even if the hold ran out. Once an order is cancelled, the customer has been told, so a late payment is returned.
+**We give up:** Sales from late payments. An expired reservation can also become confirmed, which is one more rule to remember.
+
+## 23. The mock payment provider lives inside checkout
+
+**Instead of:** A separate service.
+**Why:** It needs little code, and it still calls the public webhook over HTTP with a signature. Checkout knows it only through a small interface.
+**We give up:** Real separation. It shares checkout's database and stops when checkout stops.
+**Change it when:** A real provider is connected.
