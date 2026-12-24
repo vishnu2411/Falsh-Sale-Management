@@ -1,0 +1,41 @@
+package com.flashsale.common;
+
+import java.util.ArrayList;
+import java.util.List;
+import org.apache.kafka.clients.admin.NewTopic;
+import org.springframework.kafka.config.TopicBuilder;
+
+/** Every Kafka topic. contracts/events/README.md says who sends and reads each one. */
+public final class Topics {
+
+    public static final String STOCK = "inventory.stock.v1";
+    public static final String RESERVATIONS = "inventory.reservations.v1";
+    public static final String COMMANDS = "checkout.commands.v1";
+    public static final String ORDERS = "checkout.orders.v1";
+
+    private static final int PARTITIONS = 6;
+    private static final String FOREVER = "-1";
+
+    private Topics() {
+    }
+
+    /** Where one consumer group puts events it cannot handle. Each group has its own, because others may have coped. */
+    static String deadLetters(String group) {
+        return group + ".dead-letters.v1";
+    }
+
+    static List<NewTopic> all(String group) {
+        var topics = new ArrayList<NewTopic>();
+        // Compaction may drop old events but always keeps the newest for each product. Each holds full counts, so
+        // the read model can be rebuilt at any time. The first day is kept whole, for looking into problems.
+        topics.add(TopicBuilder.name(STOCK).partitions(PARTITIONS).compact()
+                .config("min.compaction.lag.ms", "86400000").build());
+        for (var name : List.of(RESERVATIONS, COMMANDS, ORDERS)) {
+            topics.add(TopicBuilder.name(name).partitions(PARTITIONS).config("retention.ms", FOREVER).build());
+        }
+        if (group != null) {
+            topics.add(TopicBuilder.name(deadLetters(group)).partitions(1).config("retention.ms", FOREVER).build());
+        }
+        return topics;
+    }
+}

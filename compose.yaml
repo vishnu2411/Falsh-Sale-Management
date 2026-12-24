@@ -10,6 +10,7 @@ x-service: &service
 x-service-env: &service-env
   AUTH_TOKEN_SECRET: ${AUTH_TOKEN_SECRET:?run scripts/make-env.sh first}
   LOGGING_STRUCTURED_FORMAT_CONSOLE: ecs
+  KAFKA_BOOTSTRAP_SERVERS: kafka:9092
 
 services:
   edge:
@@ -61,6 +62,10 @@ services:
     build: {context: ., args: {SERVICE: notification-worker}}
     environment:
       <<: *service-env
+      DATABASE_URL: jdbc:postgresql://postgres:5432/notifications
+      DATABASE_USER: notifications
+      DATABASE_PASSWORD: ${NOTIFICATIONS_DB_PASSWORD:?}
+    depends_on: {postgres: {condition: service_healthy}}
 
   postgres:
     image: postgres:18-alpine
@@ -84,7 +89,7 @@ services:
       interval: 3s
       retries: 20
 
-  # Used from Phase 3.
+  # Services start and serve requests without it. Events wait in the outbox until it is back.
   kafka:
     image: apache/kafka:4.3.0
     restart: unless-stopped

@@ -47,7 +47,7 @@ This repository is public. Secrets, the webhook signing secret included, come fr
 
 ## Commands
 
-Java 25 and Docker are required. Tests start their own PostgreSQL.
+Java 25 and Docker are required. Tests start their own PostgreSQL and Kafka.
 
 | Command | Does |
 | --- | --- |
@@ -57,6 +57,7 @@ Java 25 and Docker are required. Tests start their own PostgreSQL.
 | `scripts/make-env.sh` | Writes `.env` with random secrets. Leaves an existing one alone |
 | `docker compose up -d --build --wait` | Starts the whole system on port 80 |
 | `python3 scripts/smoke.py http://localhost` | Calls every endpoint. Update it whenever an endpoint changes |
+| `scripts/rebuild-catalog.sh` | Rebuilds the product list from Kafka while the system runs |
 
 Load test for one popular product: `load/hot-product.js`, with its command at the top of the file.
 
@@ -65,9 +66,9 @@ Load test for one popular product: `load/hot-product.js`, with its command at th
 | Path | Holds |
 | --- | --- |
 | `contracts/` | OpenAPI file and event schemas. Change these before the code |
-| `common/` | Error bodies, correlation IDs, tokens, outbox. No business rules |
+| `common/` | Error bodies, correlation IDs, tokens, outbox and relay, topics, event failures. No business rules |
 | `catalog-service/`, `inventory-service/`, `checkout-service/`, `notification-worker/` | One module per service |
-| `test-support/` | HTTP client, PostgreSQL container and schema checks for tests |
+| `test-support/` | HTTP client, PostgreSQL and Kafka containers, and schema checks for tests |
 | `load/` | k6 load tests |
 | `deploy/`, `scripts/` | Edge proxy, database creation, deployment, smoke test |
 

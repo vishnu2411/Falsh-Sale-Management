@@ -23,6 +23,9 @@ Performance statements here are expectations unless they link to a measurement.
 | 15 | One edge proxy with a list of public paths | Working choice |
 | 16 | Group simultaneous reservations of one product | Working choice |
 | 17 | Hold stock for 2 minutes and sweep every second | Working choice |
+| 18 | At-least-once events, made harmless by consumers | Working choice |
+| 19 | Compact the stock topic | Working choice |
+| 20 | Retry outages forever, set bad events aside | Working choice |
 
 ## 1. Java and Spring Boot
 
@@ -126,3 +129,22 @@ Performance statements here are expectations unless they link to a measurement.
 **Why:** Abandoned units return while the sale is still on. A sweep in the database survives restarts and changes the stock in the same transaction.
 **We give up:** Units return up to about a second late, and a slow payer can lose theirs.
 **Change it when:** Real payments regularly take longer than 2 minutes.
+
+## 18. At-least-once events, made harmless by consumers
+
+**Instead of:** Kafka transactions for exactly-once delivery.
+**Why:** Kafka transactions do not include our PostgreSQL databases, so consumers would need protection anyway. The catalog compares versions, and notifications rely on a unique row per order.
+**We give up:** Simplicity in consumers. Each new one needs its own answer to "what if this arrives twice?".
+
+## 19. Compact the stock topic
+
+**Instead of:** Keeping every stock event forever, or deleting them after a set time.
+**Why:** Compaction keeps the newest event for each product, and each one holds full counts. The read model can be rebuilt however old the data is.
+**We give up:** Detailed stock history after a day. Order and reservation events are kept in full, and sales velocity comes from those.
+
+## 20. Retry outages forever, set bad events aside
+
+**Instead of:** The same number of tries for every failure.
+**Why:** During a database outage every event fails. A fixed limit would push good events into the dead-letter topic. An unreadable event will never succeed, so retrying it only delays the others.
+**We give up:** Progress during an outage. The product list stays available but gets older.
+**Change it when:** Consumers depend on something that fails for only some events.

@@ -8,6 +8,8 @@ spring:
     username: ${DATABASE_USER}
     password: ${DATABASE_PASSWORD}
 flashsale:
+  outbox:
+    enabled: true
   auth:
     public-paths: /api/eval/setup
   reservations:

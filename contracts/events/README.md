@@ -2,7 +2,9 @@
 
 Services tell each other what happened through Kafka. Each event is saved in the sender's outbox in the same database transaction as the change it describes, then sent by a relay.
 
-Inventory writes its events to the outbox now. The relay and consumers arrive in Phase 3, and the checkout events in Phase 4.
+Inventory's events are live. The checkout events arrive in Phase 4.
+
+Each consumer also has its own dead-letter topic, such as `catalog.dead-letters.v1`, for events it cannot handle.
 
 | Topic | Key | Events | Sent by | Read by |
 | --- | --- | --- | --- | --- |
@@ -13,7 +15,7 @@ Inventory writes its events to the outbox now. The relay and consumers arrive in
 
 ## Rules every event follows
 
-- **At least once.** An event can arrive twice. Consumers record `event_id` and skip repeats.
+- **At least once.** An event can arrive twice. Consumers must make repeats harmless: the catalog compares `version`, and others record `event_id`.
 - **Ordered per key.** Kafka keeps events with the same key in order. There is no order between keys.
 - **`StockChanged` carries full counts, not a difference.** Missing or repeating one cannot make the read model drift, and `version` stops an old event from replacing a newer one.
 - **One `StockChanged` can cover many reservations.** Inventory saves a group of them in one transaction and announces the result once.

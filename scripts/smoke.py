@@ -51,6 +51,16 @@ check("products are public", call("GET", "/api/stores/smoke-test/products"), 200
 check("reserve needs a token", call("POST", "/api/cart/reserve", reserve), 401, *ERROR)
 check("reserve rejects a bad body", call("POST", "/api/cart/reserve", {}, auth), 400, *ERROR)
 check("reserve holds stock", call("POST", "/api/cart/reserve", reserve, auth), 201, "reservation_id", "expires_at")
+
+# The product list follows through Kafka, so give it a few seconds.
+stock, started = None, time.time()
+while stock != 9 and time.time() - started < 30:
+    time.sleep(0.1)
+    listed = call("GET", "/api/stores/smoke-test/products")[1]["products"]
+    stock = next((product["stock"] for product in listed if product["product_id"] == "smoke-test"), None)
+failures += stock != 9
+print(f"{'ok  ' if stock == 9 else 'FAIL'} product list shows the reservation: {stock} left, after {time.time() - started:.1f} s")
+
 check("reserve refuses more than is left", call("POST", "/api/cart/reserve", {**reserve, "qty": 10}, auth), 409, *ERROR)
 check("reserve does not know the product", call("POST", "/api/cart/reserve", {**reserve, "product_id": "none"}, auth), 404, *ERROR)
 check("checkout needs a token", call("POST", "/api/checkout", checkout, {"Idempotency-Key": "k"}), 401, *ERROR)

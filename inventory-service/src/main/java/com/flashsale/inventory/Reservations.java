@@ -3,6 +3,7 @@ package com.flashsale.inventory;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.flashsale.common.ApiException;
 import com.flashsale.common.Outbox;
+import com.flashsale.common.Topics;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -21,8 +22,6 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Component
 class Reservations {
-
-    private static final String TOPIC = "inventory.reservations.v1";
 
     record Request(String userId, int qty) {
     }
@@ -139,7 +138,7 @@ class Reservations {
     public Outcome confirm(UUID id, String orderId) {
         return end(id, "CONFIRMED", orderId, row -> {
             stock.announce(row.product(), stock.sellHeld(row.product(), row.qty()), "confirmed");
-            outbox.add(TOPIC, row.product().eventKey(), "ReservationConfirmed", 1,
+            outbox.add(Topics.RESERVATIONS, row.product().eventKey(), "ReservationConfirmed", 1,
                     new Confirmed(row.storeId(), row.productId(), id, orderId, row.qty()));
         });
     }
@@ -149,7 +148,7 @@ class Reservations {
     public Outcome release(UUID id, String orderId, String reason) {
         return end(id, "RELEASED", orderId, row -> {
             stock.announce(row.product(), stock.putBackHeld(row.product(), row.qty()), "released");
-            outbox.add(TOPIC, row.product().eventKey(), "ReservationReleased", 1,
+            outbox.add(Topics.RESERVATIONS, row.product().eventKey(), "ReservationReleased", 1,
                     new Released(row.storeId(), row.productId(), id, orderId, row.qty(), reason));
         });
     }
@@ -211,7 +210,7 @@ class Reservations {
             var counts = stock.putBackHeld(product, expired.stream().mapToInt(Row::qty).sum());
             stock.announce(product, counts, "expired");
             for (var row : expired) {
-                outbox.add(TOPIC, product.eventKey(), "ReservationReleased", 1,
+                outbox.add(Topics.RESERVATIONS, product.eventKey(), "ReservationReleased", 1,
                         new Released(row.storeId(), row.productId(), row.id(), null, row.qty(), "expired"));
             }
         }

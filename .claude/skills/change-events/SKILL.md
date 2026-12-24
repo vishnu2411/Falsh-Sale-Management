@@ -21,9 +21,9 @@ description: Rules for Kafka events, the outbox and consumers. Use before adding
 ## Consuming
 
 - Record the event ID in the same transaction as its effect, and skip IDs already seen.
-- For the read model, ignore an event whose version is not higher than the stored one.
+- The read model needs no IDs. It ignores an event whose version is not higher than the stored one.
 - Commit the Kafka offset after the database commit, never before.
-- Retry temporary faults a limited number of times, then send the event to the dead-letter topic with the reason. A bad event must not block the partition forever.
+- Use the shared handling in `EventErrors`. A bad event goes to the dead-letter topic at once, an outage is retried until it ends, and anything else gets three tries. A bad event must not block the partition forever.
 - A replay must not repeat outside effects such as notifications.
 
 ## Tests that must pass

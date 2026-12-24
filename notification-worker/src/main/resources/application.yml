@@ -3,3 +3,10 @@ spring:
     name: notification-worker
   config:
     import: classpath:flashsale-defaults.yml
+  datasource:
+    url: ${DATABASE_URL}
+    username: ${DATABASE_USER}
+    password: ${DATABASE_PASSWORD}
+  kafka:
+    consumer:
+      group-id: notifications
