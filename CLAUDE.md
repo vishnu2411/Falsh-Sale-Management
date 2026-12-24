@@ -47,7 +47,7 @@ This repository is public. Secrets, the webhook signing secret included, come fr
 
 ## Commands
 
-Java 25 and Docker are required. Tests start their own PostgreSQL and Kafka.
+Java 25 and Docker are required. Tests start their own PostgreSQL, Kafka and Redis.
 
 | Command | Does |
 | --- | --- |
@@ -66,9 +66,9 @@ Load test for one popular product: `load/hot-product.js`, with its command at th
 | Path | Holds |
 | --- | --- |
 | `contracts/` | OpenAPI file and event schemas. Change these before the code |
-| `common/` | Error bodies, correlation IDs, tokens, outbox and relay, topics, event failures. No business rules |
+| `common/` | Error bodies, correlation IDs, tokens, per-user limits, Redis guard, outbox and relay, topics, event failures. No business rules |
 | `catalog-service/`, `inventory-service/`, `checkout-service/`, `notification-worker/` | One module per service |
-| `test-support/` | HTTP client, PostgreSQL and Kafka containers, and schema checks for tests |
+| `test-support/` | HTTP client, PostgreSQL, Kafka and Redis containers, and schema checks for tests |
 | `load/` | k6 load tests |
 | `deploy/`, `scripts/` | Edge proxy, database creation, deployment, smoke test |
 

@@ -24,14 +24,17 @@ class StockTable {
 
     private final JdbcClient jdbc;
     private final Outbox outbox;
+    private final SoldOut soldOut;
 
-    StockTable(JdbcClient jdbc, Outbox outbox) {
+    StockTable(JdbcClient jdbc, Outbox outbox, SoldOut soldOut) {
         this.jdbc = jdbc;
         this.outbox = outbox;
+        this.soldOut = soldOut;
     }
 
     /** Replaces the counts. The version keeps rising, or the catalog would take the new stock for old news. */
     Counts reset(ProductKey product, int units) {
+        soldOut.clearAfterCommit(product);
         return change("""
                 INSERT INTO stock (store_id, product_id, initial, available, held, sold, version)
                 VALUES (:storeId, :productId, :units, :units, 0, 0, 1)
@@ -64,6 +67,7 @@ class StockTable {
     }
 
     Counts putBackHeld(ProductKey product, int units) {
+        soldOut.clearAfterCommit(product);
         return change("""
                 UPDATE stock SET held = held - :units, available = available + :units, version = version + 1
                 WHERE store_id = :storeId AND product_id = :productId""", product, units).orElseThrow();

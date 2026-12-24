@@ -24,11 +24,6 @@ public class ApiException extends RuntimeException {
         return new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "unavailable", what + " is not answering. Try again shortly");
     }
 
-    /** Only for requests that changed nothing, because the caller is told to send the request again. */
-    public static ApiException overloaded() {
-        return new ApiException(HttpStatus.TOO_MANY_REQUESTS, "overloaded", "Too many requests right now. Try again shortly");
-    }
-
     public HttpStatus status() {
         return status;
     }

@@ -40,6 +40,9 @@ paths:
         '200':
           description: The store's products
           headers:
+            X-Cache:
+              description: Where the list came from. `stale` means the database is down and this is the last known list
+              schema: {type: string, enum: [hit, miss, stale]}
             X-Correlation-ID: {$ref: '#/components/headers/CorrelationId'}
           content:
             application/json:
@@ -257,7 +260,13 @@ components:
         application/json:
           schema: {$ref: '#/components/schemas/Error'}
     TooManyRequests:
-      description: The system is shedding load. Nothing was changed, so retry after the given time
+      description: |
+        Nothing was changed, so retry after the given time. `error` says why:
+
+        - `rate_limited`: this user is sending requests too fast.
+        - `waiting_room`: too many people want this product. The caller's place in the queue is kept, and
+          `position` shows it.
+        - `overloaded`: the system has no room for more work right now.
       headers:
         Retry-After:
           description: Whole seconds to wait
@@ -362,3 +371,4 @@ components:
         error: {type: string, description: 'Stable code for programs, such as `sold_out`'}
         message: {type: string, description: For people. May change}
         correlation_id: {type: string}
+        position: {type: integer, minimum: 1, description: The caller's place. Only with `waiting_room`}

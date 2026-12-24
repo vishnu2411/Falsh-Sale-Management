@@ -1,3 +1,4 @@
 com.flashsale.common.CommonAutoConfiguration
 com.flashsale.common.OutboxAutoConfiguration
 com.flashsale.common.KafkaEventsAutoConfiguration
+com.flashsale.common.RedisSupportAutoConfiguration

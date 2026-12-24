@@ -13,6 +13,7 @@ import sys
 import time
 import urllib.error
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 
 base = (sys.argv[1] if len(sys.argv) > 1 else "http://localhost").rstrip("/")
 failures = 0
@@ -102,6 +103,19 @@ if os.environ.get("PAYMENT_WEBHOOK_SECRET"):
           call("POST", "/api/payments/webhook", webhook, signature(os.environ["PAYMENT_WEBHOOK_SECRET"])), 200, "received")
 check("internal paths stay private", call("GET", "/actuator/health"), 404, *ERROR)
 check("internal calls stay private", call("POST", f"/internal/reservations/{held}/checkout", None, auth), 404, *ERROR)
+
+caches = [call("GET", "/api/stores/smoke-test/products")[2].get("X-Cache") for _ in range(3)]
+failures += "hit" not in caches
+print(f"{'ok  ' if 'hit' in caches else 'FAIL'} the product list is cached: {caches}")
+
+# For a product that does not exist, so that no stock is taken. The other user keeps their own allowance.
+flood = {"Authorization": "Bearer " + users[1]["token"]}
+with ThreadPoolExecutor(50) as threads:
+    answers = list(threads.map(lambda _: call("POST", "/api/cart/reserve", {**reserve, "product_id": "none"}, flood), range(400)))
+refused = next((answer for answer in answers if answer[0] == 429), answers[-1])
+check("one user is slowed down", refused, 429, *ERROR)
+failures += not refused[2].get("Retry-After")
+check("others are not", call("POST", "/api/cart/reserve", {**reserve, "product_id": "none"}, auth), 404, *ERROR)
 
 echoed = call("GET", "/api/stores/smoke-test/products", None, {"X-Correlation-ID": "smoke-1"})[2].get("X-Correlation-ID")
 failures += echoed != "smoke-1"

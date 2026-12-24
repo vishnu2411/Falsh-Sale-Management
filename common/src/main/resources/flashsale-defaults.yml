@@ -11,6 +11,14 @@ spring:
       # Virtual threads make waiting cheap, so this pool is what limits work on the database.
       maximum-pool-size: 25
       connection-timeout: 3000
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      # Redis only saves work, so waiting long for it would defeat the point.
+      connect-timeout: 500ms
+      timeout: 200ms
+      repositories:
+        enabled: false
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
     admin:
@@ -44,6 +52,10 @@ server:
   port: 8080
   shutdown: graceful
 management:
+  health:
+    redis:
+      # Services work without Redis, so they are healthy without it.
+      enabled: false
   endpoints:
     web:
       exposure:

@@ -2,7 +2,7 @@
 
 A flash-sale backend for a grocery company with 500 dark stores. At 8 PM it releases 50,000 units of 20 products. The system must never sell more than it has, stay up through the spike, and keep the app's stock figures within seconds of the truth.
 
-**Status:** Phase 4 (checkout) is done. Buying works from reservation to confirmed order, with mock payments that sometimes fail. Limits for the 8 PM spike come in Phase 5.
+**Status:** Phase 5 (spike protection) is done. Buying works from reservation to confirmed order, and the system refuses extra work instead of falling over. Metrics, a dashboard and the full load test come in Phase 6.
 
 | Read this | For |
 | --- | --- |

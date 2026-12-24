@@ -170,3 +170,29 @@ Performance statements here are expectations unless they link to a measurement.
 **Why:** It needs little code, and it still calls the public webhook over HTTP with a signature. Checkout knows it only through a small interface.
 **We give up:** Real separation. It shares checkout's database and stops when checkout stops.
 **Change it when:** A real provider is connected.
+
+## 24. Carry on when Redis fails
+
+**Instead of:** Refusing requests until it is back.
+**Why:** Redis only saves work. PostgreSQL decides stock, and the queue limits inside each service still protect it.
+**We give up:** Per-user limits and the waiting room during the outage.
+**Change it when:** Abuse becomes a bigger risk than an outage.
+
+## 25. Limit by user, generously
+
+**Instead of:** Limiting by network address, or setting tight limits.
+**Why:** Many shoppers, and all of a test's traffic, can come from one address. 100 requests at once and then 20 a second is far more than a person sends, and still stops a script.
+**We give up:** Protection against someone with many accounts.
+**Change it when:** Phase 6 shows what the real server can take.
+
+## 26. The waiting room opens by itself, and clients ask again
+
+**Instead of:** Marking flash products by hand, or holding a connection open for everyone waiting.
+**Why:** Any product can become the popular one. A waiting person costs one small entry in Redis. The answer is an ordinary 429 with `Retry-After`, which fits the fixed API.
+**We give up:** A reaction before the crowd arrives, and a live queue display.
+
+## 27. Cached lists carry a change number
+
+**Instead of:** Deleting the cached list on each change, or only letting it expire.
+**Why:** After a delete, a slow reader can put the old list back. With a number, an old list is recognised and ignored.
+**We give up:** One more small value per store, and a new read after each batch of changes.

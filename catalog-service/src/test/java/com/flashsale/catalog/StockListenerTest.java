@@ -8,6 +8,7 @@ import com.flashsale.test.ApiClient;
 import com.flashsale.test.Contracts;
 import com.flashsale.test.KafkaTestContainer;
 import com.flashsale.test.PostgresContainer;
+import com.flashsale.test.RedisContainer;
 import java.time.Duration;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -21,7 +22,7 @@ import org.testcontainers.kafka.KafkaContainer;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = "AUTH_TOKEN_SECRET=test-only-secret-that-is-32-bytes-long")
-@Import({PostgresContainer.class, KafkaTestContainer.class})
+@Import({PostgresContainer.class, KafkaTestContainer.class, RedisContainer.class})
 class StockListenerTest {
 
     @Autowired
@@ -67,6 +68,11 @@ class StockListenerTest {
 
         var product = new ApiClient(port).get("/api/stores/" + store + "/products").body().at("/products/0");
         assertThat(product.path("stock").asInt()).isEqualTo(7);
+
+        // The first call saved the list, and the next event must not leave it showing 7.
+        send(event("p", 6, 3));
+        await().atMost(Duration.ofSeconds(5)).untilAsserted(() -> assertThat(
+                new ApiClient(port).get("/api/stores/" + store + "/products").body().at("/products/0/stock").asInt()).isEqualTo(6));
     }
 
     @Test
