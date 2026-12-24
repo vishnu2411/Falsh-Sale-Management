@@ -7,6 +7,12 @@ spring:
     url: ${DATABASE_URL}
     username: ${DATABASE_USER}
     password: ${DATABASE_PASSWORD}
+  kafka:
+    consumer:
+      group-id: catalog
+    listener:
+      type: batch
+      concurrency: 3
 flashsale:
   auth:
     public-paths: /api/stores/*/products

@@ -1,6 +1,7 @@
 package com.flashsale.inventory;
 
 import com.flashsale.common.Outbox;
+import com.flashsale.common.Topics;
 import java.util.Optional;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
@@ -12,7 +13,6 @@ import org.springframework.stereotype.Component;
 @Component
 class StockTable {
 
-    private static final String TOPIC = "inventory.stock.v1";
     private static final String COUNTS = " RETURNING initial, available, held, sold, version";
 
     record Counts(int initial, int available, int held, int sold, long version) {
@@ -78,7 +78,7 @@ class StockTable {
     }
 
     void announce(ProductKey product, Counts now, String reason) {
-        outbox.add(TOPIC, product.eventKey(), "StockChanged", 1, new StockChanged(product.storeId(), product.productId(),
+        outbox.add(Topics.STOCK, product.eventKey(), "StockChanged", 1, new StockChanged(product.storeId(), product.productId(),
                 now.initial(), now.available(), now.held(), now.sold(), now.version(), reason));
     }
 
