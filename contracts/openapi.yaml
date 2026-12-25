@@ -19,6 +19,8 @@ tags:
     description: Buying what is held
   - name: payments
     description: Calls from the payment provider
+  - name: operations
+    description: For the staff who run the sale
   - name: evaluation
     description: Test set-up. Off unless an environment flag turns it on
 security:
@@ -142,6 +144,37 @@ paths:
               schema: {$ref: '#/components/schemas/Order'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
+  /api/restock-suggestions:
+    get:
+      operationId: suggestRestock
+      tags: [operations]
+      summary: What to restock first, from how fast it sells
+      description: |
+        Counts what was sold in the last hour while the product was in stock. What runs out first comes first.
+        Products that sold nothing in that hour are left out. Trails sales by up to a few seconds.
+      security: []
+      parameters:
+        - name: store_id
+          in: query
+          description: Only this store
+          schema: {$ref: '#/components/schemas/Id'}
+        - name: cover_minutes
+          in: query
+          description: How long the stock should last at the current speed
+          schema: {type: integer, minimum: 1, maximum: 1440, default: 60}
+        - name: limit
+          in: query
+          schema: {type: integer, minimum: 1, maximum: 500, default: 50}
+        - $ref: '#/components/parameters/CorrelationId'
+      responses:
+        '200':
+          description: The suggestions
+          headers:
+            X-Correlation-ID: {$ref: '#/components/headers/CorrelationId'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RestockSuggestions'}
+        '400': {$ref: '#/components/responses/BadRequest'}
   /api/payments/webhook:
     post:
       operationId: paymentWebhook
@@ -364,6 +397,27 @@ components:
             properties:
               id: {$ref: '#/components/schemas/Id'}
               token: {type: string, description: 'Send as `Authorization: Bearer <token>`'}
+    RestockSuggestions:
+      type: object
+      required: [generated_at, cover_minutes, products_to_restock, suggestions]
+      properties:
+        generated_at: {type: string, format: date-time}
+        cover_minutes: {type: integer}
+        products_to_restock: {type: integer, description: How many there are in all. `suggestions` holds the first `limit`}
+        suggestions:
+          type: array
+          items:
+            type: object
+            required: [store_id, product_id, available, sold_last_hour, sold_per_hour, runs_out_in_minutes, suggested_quantity, reason]
+            properties:
+              store_id: {$ref: '#/components/schemas/Id'}
+              product_id: {$ref: '#/components/schemas/Id'}
+              available: {type: integer}
+              sold_last_hour: {type: integer}
+              sold_per_hour: {type: number, description: The speed while it was in stock}
+              runs_out_in_minutes: {type: integer, description: 0 if it is sold out}
+              suggested_quantity: {type: integer, description: Units to add so that the stock lasts for `cover_minutes`}
+              reason: {type: string}
     Error:
       type: object
       required: [error, message, correlation_id]

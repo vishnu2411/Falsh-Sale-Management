@@ -320,7 +320,7 @@
   {
    "type": "stat",
    "title": "Services up",
-   "description": "Out of 4.",
+   "description": "Out of 6: five services and the edge proxy.",
    "datasource": {
     "type": "prometheus",
     "uid": "prometheus"
@@ -351,7 +351,7 @@
        },
        {
         "color": "green",
-        "value": 4
+        "value": 6
        }
       ]
      }

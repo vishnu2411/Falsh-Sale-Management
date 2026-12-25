@@ -3,7 +3,8 @@
 
     python3 scripts/smoke.py http://localhost
 
-Seeds a product called smoke-test. Set PAYMENT_WEBHOOK_SECRET to also check a correctly signed webhook.
+Seeds a product called smoke-test. Set PAYMENT_WEBHOOK_SECRET to also check a correctly signed webhook, and OPS_TOKEN
+to also check the AI tools.
 """
 import hashlib
 import hmac
@@ -101,6 +102,24 @@ check("webhook rejects a wrong signature", call("POST", "/api/payments/webhook",
 if os.environ.get("PAYMENT_WEBHOOK_SECRET"):
     check("a repeated webhook is accepted",
           call("POST", "/api/payments/webhook", webhook, signature(os.environ["PAYMENT_WEBHOOK_SECRET"])), 200, "received")
+
+restock, started = check("restock suggestions are public", call("GET", "/api/restock-suggestions?store_id=smoke-test"), 200, "suggestions"), time.time()
+while not restock["suggestions"] and time.time() - started < 30:
+    time.sleep(0.5)
+    restock = call("GET", "/api/restock-suggestions?store_id=smoke-test")[1]
+failures += not restock["suggestions"]
+print(f"{'ok  ' if restock['suggestions'] else 'FAIL'} a product that sells is suggested: {restock['suggestions'][:1]}")
+check("restock suggestions reject a bad question", call("GET", "/api/restock-suggestions?limit=0"), 400, *ERROR)
+
+tools = {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "system_health", "arguments": {}}}
+check("AI tools need their token", call("POST", "/mcp", tools, auth), 401, *ERROR)
+if os.environ.get("OPS_TOKEN"):
+    ops = {"Authorization": "Bearer " + os.environ["OPS_TOKEN"], "Accept": "application/json, text/event-stream"}
+    health = check("AI tools answer", call("POST", "/mcp", tools, ops), 200, "result")
+    health = json.loads(health["result"]["content"][0]["text"])
+    failures += len(health["services_up"]) != 6
+    print(f"{'ok  ' if len(health['services_up']) == 6 else 'FAIL'} services up: {health['services_up']}")
+
 check("internal paths stay private", call("GET", "/actuator/health"), 404, *ERROR)
 check("metrics stay private", call("GET", "/actuator/prometheus"), 404, *ERROR)
 check("the dashboard is up", call("GET", "/grafana/api/health"), 200, "database")

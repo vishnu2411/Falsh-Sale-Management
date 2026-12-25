@@ -1,3 +1,13 @@
+{
+	# Without these, a request that finds no service to answer it is counted nowhere.
+	metrics
+}
+
+# For Prometheus. This port is not published, so only containers of this system reach it.
+http://:9180 {
+	metrics
+}
+
 # Caddy keeps 32 idle connections per service by default. In a spike it would open and close thousands instead.
 (reuse_connections) {
 	transport http {
@@ -31,6 +41,14 @@
 	@checkout path /api/checkout /api/orders/* /api/payments/webhook
 	handle @checkout {
 		reverse_proxy checkout:8080 {
+			import reuse_connections
+		}
+	}
+
+	# The tools at /mcp ask for OPS_TOKEN.
+	@ops path /api/restock-suggestions /mcp
+	handle @ops {
+		reverse_proxy ops:8080 {
 			import reuse_connections
 		}
 	}

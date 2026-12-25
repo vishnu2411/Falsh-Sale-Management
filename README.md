@@ -2,7 +2,7 @@
 
 A flash-sale backend for a grocery company with 500 dark stores. At 8 PM it releases 50,000 units of 20 products. The system must never sell more than it has, stay up through the spike, and keep the app's stock figures within seconds of the truth.
 
-**Status:** Phase 6 is done: metrics, searchable logs, a dashboard and a load test of the whole sale. Buying works from reservation to confirmed order, and the system refuses extra work instead of falling over. An AI helper for operations and restock suggestions come in Phase 7.
+**Status:** Phase 7 is done: an AI app can ask the running system what went wrong, and the site suggests what to restock. Buying works from reservation to confirmed order, the system refuses extra work instead of falling over, and a dashboard and a load test show it. A chaos test and a replay tool for failed events come in Phase 8.
 
 | Read this | For |
 | --- | --- |
@@ -24,6 +24,8 @@ python3 scripts/smoke.py http://localhost    # calls every endpoint
 ```
 
 The dashboard is at `/grafana` for the user `admin`, with `GRAFANA_PASSWORD` from `.env`. `scripts/load-test.sh` plays the whole 8 PM sale and checks that nothing was oversold.
+
+`/api/restock-suggestions` says what to restock first. To let Claude look into the running system, see [Phase 7](docs/phases/phase-7-ai-helper-and-restock.md#how-to-check-it).
 
 To install it on an Ubuntu server, see [scripts/deploy.sh](scripts/deploy.sh).
 

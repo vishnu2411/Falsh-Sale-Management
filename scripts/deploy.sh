@@ -42,3 +42,4 @@ docker compose ps
 echo
 echo "Running $(git rev-parse --short HEAD) at $(grep '^SITE_ADDRESS=' .env | cut -d= -f2-)"
 echo "The dashboard is at /grafana. User: admin. To see its password: sudo grep GRAFANA_PASSWORD $DIR/.env"
+echo "AI apps connect to /mcp. To see the token: sudo grep OPS_TOKEN $DIR/.env"
