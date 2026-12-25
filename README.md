@@ -2,7 +2,7 @@
 
 A flash-sale backend for a grocery company with 500 dark stores. At 8 PM it releases 50,000 units of 20 products. The system must never sell more than it has, stay up through the spike, and keep the app's stock figures within seconds of the truth.
 
-**Status:** Phase 6 is built: metrics, searchable logs, a dashboard and a load test of the whole sale. Buying works from reservation to confirmed order, and the system refuses extra work instead of falling over. An AI helper for operations and restock suggestions come in Phase 7.
+**Status:** Phase 6 is done: metrics, searchable logs, a dashboard and a load test of the whole sale. Buying works from reservation to confirmed order, and the system refuses extra work instead of falling over. An AI helper for operations and restock suggestions come in Phase 7.
 
 | Read this | For |
 | --- | --- |
