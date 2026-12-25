@@ -61,7 +61,7 @@ management:
     web:
       exposure:
         # Only the catalog has rebuild. The edge lets none of these through.
-        include: health,prometheus,rebuild
+        include: health,prometheus,rebuild,deadletters
   endpoint:
     health:
       probes:

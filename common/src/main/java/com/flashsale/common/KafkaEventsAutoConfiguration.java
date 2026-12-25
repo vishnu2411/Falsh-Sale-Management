@@ -13,6 +13,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.kafka.config.KafkaListenerEndpointRegistry;
+import org.springframework.kafka.core.ConsumerFactory;
 import org.springframework.kafka.core.KafkaAdmin;
 import org.springframework.kafka.core.KafkaOperations;
 import org.springframework.kafka.core.KafkaTemplate;
@@ -48,6 +49,13 @@ public class KafkaEventsAutoConfiguration {
     DefaultErrorHandler eventErrorHandler(KafkaOperations<?, ?> kafka,
                                           @Value("${spring.kafka.consumer.group-id}") String group) {
         return EventErrors.handler(kafka, group);
+    }
+
+    @Bean
+    @ConditionalOnProperty("spring.kafka.consumer.group-id")
+    DeadLettersEndpoint deadLettersEndpoint(ConsumerFactory<String, String> consumers, KafkaOperations<String, String> kafka,
+                                            @Value("${spring.kafka.consumer.group-id}") String group) {
+        return new DeadLettersEndpoint(consumers, kafka, group);
     }
 
     /** Only for services that say they have an outbox table. */

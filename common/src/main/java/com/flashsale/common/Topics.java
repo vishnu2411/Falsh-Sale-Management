@@ -13,6 +13,9 @@ public final class Topics {
     public static final String COMMANDS = "checkout.commands.v1";
     public static final String ORDERS = "checkout.orders.v1";
 
+    /** For a listener's topics, next to the one it normally reads. Set-aside events come back to it here. */
+    public static final String OWN_REPLAYS = "${spring.kafka.consumer.group-id}.replays.v1";
+
     private static final int PARTITIONS = 6;
     private static final String FOREVER = "-1";
 
@@ -22,6 +25,15 @@ public final class Topics {
     /** Where one consumer group puts events it cannot handle. Each group has its own, because others may have coped. */
     static String deadLetters(String group) {
         return group + ".dead-letters.v1";
+    }
+
+    /**
+     * Where one consumer group gets its set-aside events again. Sending them to the topic they came from would be
+     * wrong: every other group would get them too, and in the compacted stock topic an old event would become the
+     * newest one, which a later rebuild would then believe.
+     */
+    static String replays(String group) {
+        return group + ".replays.v1";
     }
 
     static List<NewTopic> all(String group) {
@@ -35,6 +47,7 @@ public final class Topics {
         }
         if (group != null) {
             topics.add(TopicBuilder.name(deadLetters(group)).partitions(1).config("retention.ms", FOREVER).build());
+            topics.add(TopicBuilder.name(replays(group)).partitions(1).build());
         }
         return topics;
     }

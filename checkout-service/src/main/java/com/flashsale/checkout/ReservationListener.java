@@ -28,7 +28,7 @@ class ReservationListener {
         this.orders = orders;
     }
 
-    @KafkaListener(topics = Topics.RESERVATIONS)
+    @KafkaListener(topics = {Topics.RESERVATIONS, Topics.OWN_REPLAYS})
     void receive(ConsumerRecord<String, String> message) {
         var event = events.read(message);
         try (var ignored = CorrelationId.use(event.correlationId())) {

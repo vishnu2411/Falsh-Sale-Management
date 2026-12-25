@@ -59,6 +59,9 @@ Java 25 and Docker are required. Tests start their own PostgreSQL, Kafka and Red
 | `python3 scripts/smoke.py http://localhost` | Calls every endpoint. Update it whenever an endpoint changes |
 | `scripts/rebuild-catalog.sh` | Rebuilds the product list from Kafka while the system runs |
 | `scripts/load-test.sh` | Plays the 8 PM sale, then checks the databases for overselling. `RATE=1500 BUYERS=40` for a small machine |
+| `scripts/chaos-test.sh` | Kills each part during a sale, then runs the check below. Never on the live site while others use it |
+| `scripts/check-consistency.sh` | Compares the databases after a load or chaos test. Every number must be 0 |
+| `scripts/dead-letters.py` | Lists set-aside events. `replay` gives them to their service again, `discard` hides them |
 
 Load test for one popular product only: `load/hot-product.js`, with its command at the top of the file. The dashboard is at `/grafana`. `.mcp.json` connects Claude Code to the tools of the system at `FLASH_SALE_URL`, using `OPS_TOKEN`.
 
