@@ -77,6 +77,8 @@ Measured on 25 December 2026 on a 4-core, 15 GB cloud development machine, not o
 
 **Buyers did see errors.** 9.7% of requests failed over the whole run. By the edge proxy's count, none failed while the notification worker, Kafka or Redis was down. While inventory was down, only buying failed and the product lists kept working.
 
+**Deployed server:** after the deployment on 25 December 2026, all 33 smoke checks that need no `OPS_TOKEN` passed on the live site. The chaos test has not been run there.
+
 **Tests:** all 106 passed, 2 of them new. All 35 smoke checks passed. The load test, with 1,500 requests/s asked, had 0 failed requests out of 59,646 and every check at 0.
 
 ## Known limits

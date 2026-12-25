@@ -120,6 +120,10 @@ if os.environ.get("OPS_TOKEN"):
     failures += len(health["services_up"]) != 6
     print(f"{'ok  ' if len(health['services_up']) == 6 else 'FAIL'} services up: {health['services_up']}")
 
+with urllib.request.urlopen(base + "/", timeout=20) as home:
+    found = home.status == 200 and b"<h1>Flash Sale Management</h1>" in home.read()
+failures += not found
+print(f"{'ok  ' if found else 'FAIL'} the home page opens")
 check("internal paths stay private", call("GET", "/actuator/health"), 404, *ERROR)
 check("metrics stay private", call("GET", "/actuator/prometheus"), 404, *ERROR)
 check("the dashboard is up", call("GET", "/grafana/api/health"), 200, "database")
