@@ -11,11 +11,11 @@ Each phase leaves something that works and a write-up of what was done, why, and
 | [4. Checkout saga](phase-4-checkout.md) | Orders, idempotency, mock payments, signed webhooks, timeouts, compensation | Duplicates never charge or confirm twice; failed payments return the stock | Fri 25 Dec | Done |
 | [5. Spike protection](phase-5-spike-protection.md) | Cache, rate limits, waiting room, load shedding | The catalog answers while inventory is paused; overload returns 429 with `Retry-After` | Fri 25 Dec | Done |
 | [6. Observability and load test](phase-6-observability-and-load-test.md) | Correlated logs, metrics, dashboard, k6 script and report | A repeatable run on the deployment reports requests per second, p95, errors and 0 oversold | Fri 25 Dec | Done |
-| [7. AI ops and restock bonus](phase-7-ai-helper-and-restock.md) | Ops copilot over logs and metrics, restock suggestions | The copilot explains a fault we injected, citing real data; suggestions work live | Sat 26 Dec | Done, not deployed yet |
-| 8. Resilience and walkthrough | Chaos test, dead-letter replay tool, final docs, walkthrough answers | A killed consumer recovers with nothing lost; the docs match the system | Sat 26 Dec | Not started |
+| [7. AI ops and restock bonus](phase-7-ai-helper-and-restock.md) | Ops copilot over logs and metrics, restock suggestions | The copilot explains a fault we injected, citing real data; suggestions work live | Sat 26 Dec | Done |
+| [8. Resilience and walkthrough](phase-8-resilience-and-walkthrough.md) | Chaos test, dead-letter replay tool, final docs, walkthrough answers | A killed consumer recovers with nothing lost; the docs match the system | Sat 26 Dec | Done, not deployed yet |
 
 Events come before checkout because the saga uses them to confirm and release stock.
 
-If time runs short, cut the chaos test first, then the dead-letter replay tool. Phases 1 to 7 cover every mandatory item and the bonus.
+Phases 1 to 7 cover every mandatory item and the bonus. Phase 8 adds both "good to have" items.
 
 New write-ups start from [TEMPLATE.md](TEMPLATE.md).

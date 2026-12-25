@@ -42,7 +42,7 @@ class CommandListener {
 
     /** One transaction, so the stock change and the answer to checkout are saved together. */
     @Transactional
-    @KafkaListener(topics = Topics.COMMANDS)
+    @KafkaListener(topics = {Topics.COMMANDS, Topics.OWN_REPLAYS})
     public void receive(ConsumerRecord<String, String> message) {
         var event = events.read(message);
         try (var ignored = CorrelationId.use(event.correlationId())) {

@@ -43,7 +43,7 @@ class StockListener extends AbstractConsumerSeekAware {
         this.cache = cache;
     }
 
-    @KafkaListener(topics = Topics.STOCK)
+    @KafkaListener(topics = {Topics.STOCK, Topics.OWN_REPLAYS})
     void receive(List<ConsumerRecord<String, String>> messages) {
         // Each update with the position of its message, so that a failure can name the right one.
         var updates = new TreeMap<Integer, Update>();

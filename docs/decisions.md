@@ -254,3 +254,15 @@ Performance statements here are expectations unless they link to a measurement.
 **Instead of:** Trusting only what services count.
 **Why:** When a service is down, its failures are counted by nobody else. In a test, buyers got 2,286 errors and our services had counted 1.
 **We give up:** A little work for each request.
+
+## 37. Set-aside events go back only to the service that failed
+
+**Instead of:** Sending them to the topic they came from.
+**Why:** Other services have already handled them. In the compacted stock topic, an old event sent again would become the newest one, and a later rebuild would show wrong stock.
+**We give up:** One more small topic per service.
+
+## 38. The chaos test kills, and the databases judge
+
+**Instead of:** Stopping parts politely, or trusting logs and metrics.
+**Why:** A kill leaves no time to tidy up, like a real crash. Metrics can miss what was lost, but a comparison of all databases cannot.
+**We give up:** Slow networks and full disks are not tested.

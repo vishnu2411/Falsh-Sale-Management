@@ -24,6 +24,7 @@ description: Rules for Kafka events, the outbox and consumers. Use before adding
 - The read model needs no IDs. It ignores an event whose version is not higher than the stored one.
 - Commit the Kafka offset after the database commit, never before.
 - Use the shared handling in `EventErrors`. A bad event goes to the dead-letter topic at once, an outage is retried until it ends, and anything else gets three tries. A bad event must not block the partition forever.
+- Every listener also reads `Topics.OWN_REPLAYS`. Never send a set-aside event back to its original topic: in the compacted stock topic it would become the newest.
 - A replay must not repeat outside effects such as notifications.
 
 ## Tests that must pass

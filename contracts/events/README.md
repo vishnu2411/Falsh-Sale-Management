@@ -2,7 +2,7 @@
 
 Services tell each other what happened through Kafka. Each event is saved in the sender's outbox in the same database transaction as the change it describes, then sent by a relay.
 
-Each consumer also has its own dead-letter topic, such as `catalog.dead-letters.v1`, for events it cannot handle.
+Each consumer also has its own dead-letter topic, such as `catalog.dead-letters.v1`, for events it cannot handle. `scripts/dead-letters.py` gives them to that consumer again, through a topic such as `catalog.replays.v1` that nobody else reads.
 
 | Topic | Key | Events | Sent by | Read by |
 | --- | --- | --- | --- | --- |

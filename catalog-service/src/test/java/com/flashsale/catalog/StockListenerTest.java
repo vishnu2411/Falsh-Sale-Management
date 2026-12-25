@@ -110,6 +110,24 @@ class StockListenerTest {
                 .filteredOn(message -> store.equals(message.key())).hasSize(1);
     }
 
+    /** While an event waits, newer ones arrive. Replaying the old one must not bring the old stock back. */
+    @Test
+    void aReplayedEventNeverReplacesANewerOne() throws Exception {
+        jdbc.sql("ALTER TABLE product_view ADD CONSTRAINT bug CHECK (stock <> 42)").update();
+        try {
+            send(event("newer", 42, 2), event("only", 42, 2), event("newer", 41, 3));
+            awaitStock("newer", 41);
+        } finally {
+            jdbc.sql("ALTER TABLE product_view DROP CONSTRAINT bug").update();
+        }
+        assertThat(stock("only")).isNull();
+
+        assertThat(new ApiClient(port).post("/actuator/deadletters/replay", "").status()).isEqualTo(200);
+
+        awaitStock("only", 42);
+        assertThat(stock("newer")).isEqualTo(41);
+    }
+
     @Test
     void rebuildsMissingAndWrongRowsFromKafka() throws Exception {
         send(event("missing", 8, 3), event("missing", 7, 4), event("wrong", 6, 2));

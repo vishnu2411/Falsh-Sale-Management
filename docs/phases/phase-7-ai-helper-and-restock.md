@@ -76,6 +76,8 @@ Measured on 25 December 2026 on a 4-core, 15 GB cloud development machine, not o
 
 **Tests:** all 104 passed, 30 of them new. All 35 smoke checks passed. Claude Code's own connection check reported the server as connected.
 
+**Deployed server:** after the deployment on 25 December 2026, all 33 smoke checks that need no `OPS_TOKEN` passed on the live site, restock suggestions included. The AI tools refused a call without their token. Asking them a question there has not been tried by us.
+
 **Faults:** each was injected under load of about 600 requests a second. A script chose the first three at random and hid its choice. The answer was written down from the helper's report before the choice was revealed. The last three were known beforehand, so they test the report and not the reader.
 
 | Fault | Hidden | What the helper reported first |
