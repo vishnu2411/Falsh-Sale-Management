@@ -24,6 +24,12 @@ http://:9180 {
 	}
 
 	# Each route needs its own handle block. Caddy would otherwise run the final 404 first.
+	@home path /
+	handle @home {
+		root * /srv
+		file_server
+	}
+
 	@catalog path_regexp ^/api/stores/[^/]+/products$
 	handle @catalog {
 		reverse_proxy catalog:8080 {

@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flash Sale Management</title>
+<link rel="icon" href="data:,">
+<style>
+  :root { --text: #1c2420; --soft: #56625b; --line: #d9dfd9; --page: #fbfcfa; --accent: #1b6b45; color-scheme: light dark; }
+  @media (prefers-color-scheme: dark) {
+    :root { --text: #e6ebe7; --soft: #9daaa2; --line: #333c37; --page: #141816; --accent: #74c79b; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--text); font: 1rem/1.6 system-ui, sans-serif; }
+  main { max-width: 46rem; margin: 0 auto; padding: 3.5rem 1.25rem 4rem; }
+  h1 { font-size: 2rem; line-height: 1.2; margin: 0 0 .75rem; }
+  h2 { font-size: 1.15rem; margin: 2.75rem 0 .5rem; }
+  p { margin: 0 0 1rem; max-width: 38rem; }
+  a { color: var(--accent); }
+  a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  ul { list-style: none; margin: 0; padding: 0; }
+  li { padding: .7rem 0; border-top: 1px solid var(--line); }
+  li span { display: block; color: var(--soft); }
+  code { font: .9em ui-monospace, monospace; overflow-wrap: anywhere; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Flash Sale Management</h1>
+  <p>The backend for an 8 PM flash sale: 500 stores and 50,000 units of 20 products. It never sells more than it has,
+    and it keeps answering while everyone buys at once.</p>
+  <p>This is an API, so the pages below show data instead of a shop.</p>
+
+  <h2>See it running</h2>
+  <ul>
+    <li><a href="/api/stores/smoke-test/products">A store's products and stock</a>
+      <span>The store used by our own checks. It is empty until they have run.</span></li>
+    <li><a href="/api/restock-suggestions">Restock suggestions</a>
+      <span>What runs out first, from the sales of the last hour. Empty when nothing was sold.</span></li>
+    <li><a href="/grafana/">Dashboard</a>
+      <span>Orders, stock, errors and logs. Asks for a password.</span></li>
+  </ul>
+
+  <h2>The API</h2>
+  <ul>
+    <li><code>GET /api/stores/{store_id}/products</code><span>Products with their stock</span></li>
+    <li><code>POST /api/cart/reserve</code><span>Hold units for a buyer</span></li>
+    <li><code>POST /api/checkout</code><span>Turn a held reservation into an order</span></li>
+    <li><code>GET /api/orders/{order_id}</code><span>See how an order is doing</span></li>
+    <li><code>POST /api/payments/webhook</code><span>Signed results from the payment provider</span></li>
+  </ul>
+  <p style="margin-top:1rem">The <a href="https://github.com/vishnu2411/Falsh-Sale-Management/blob/main/contracts/openapi.yaml">OpenAPI
+    file</a> has every field and status code.</p>
+
+  <h2>How it works</h2>
+  <ul>
+    <li><a href="https://github.com/vishnu2411/Falsh-Sale-Management/blob/main/docs/walkthrough.md">Walkthrough</a>
+      <span>The system in ten minutes, with a diagram</span></li>
+    <li><a href="https://github.com/vishnu2411/Falsh-Sale-Management/blob/main/docs/phases/README.md">What was built, and what we measured</a>
+      <span>One write-up for each phase, with trade-offs and known limits</span></li>
+    <li><a href="https://github.com/vishnu2411/Falsh-Sale-Management">Source code</a></li>
+  </ul>
+</main>
+</body>
+</html>
