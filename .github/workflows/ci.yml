@@ -35,6 +35,7 @@ jobs:
       - run: docker compose up -d --build --wait --wait-timeout 300
       - run: |
           export PAYMENT_WEBHOOK_SECRET=$(grep '^PAYMENT_WEBHOOK_SECRET=' .env | cut -d= -f2-)
+          export OPS_TOKEN=$(grep '^OPS_TOKEN=' .env | cut -d= -f2-)
           python3 scripts/smoke.py http://localhost:8080
       - if: failure()
         run: docker compose ps -a; docker compose logs --tail 100

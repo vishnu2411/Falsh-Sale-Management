@@ -1,6 +1,6 @@
 # Phase 6: observability and load test
 
-**Finished:** 24 December 2026 on the development machine. The run on the deployed server is still to be added under Results. **Requirements covered:** M6 and the logs, metrics and dashboard of M7.
+**Finished:** 25 December 2026, with the run on the deployed server. **Requirements covered:** M6 and the logs, metrics and dashboard of M7.
 
 We can now see what the system is doing, follow one purchase through every service, and replay the whole 8 PM sale with one command that also proves nothing was oversold.
 
@@ -62,7 +62,23 @@ To see an alert, run `docker compose stop kafka` and buy something. "EventsNotSe
 
 ### Deployed server
 
-Not measured yet.
+Measured on 25 December 2026 at commit 31cc717, on a Google Cloud server with 8 processors and 31 GB, which also ran the load generator. The command was `scripts/load-test.sh` with its default settings: 3,000 requests and 50 new buyers a second for 60 seconds, after a warm-up.
+
+| Request | Answered | Sold out | Slow down | Failed | Median | p95 | p99 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Product list | 108,303 | 0 | 0 | 0 | 379 ms | 1,272 ms | 1,772 ms |
+| Reserve the popular product | 500 | 55,806 | 0 | 0 | 367 ms | 1,222 ms | 1,722 ms |
+| Reserve | 3,043 | 0 | 0 | 0 | 338 ms | 1,109 ms | 1,612 ms |
+| Checkout | 3,043 | 0 | 0 | 0 | 287 ms | 838 ms | 1,354 ms |
+| Order status | 7,519 | 0 | 0 | 0 | 201 ms | 804 ms | 1,484 ms |
+
+- **Speed:** about 2,742 requests a second at the peak, 178,214 in total. Another 30,495 could not be sent in time, so this is close to the limit with the load generator on the same server.
+- **Errors:** 0.
+- **Oversold:** 0. The popular product sold exactly 500 of 500 units.
+- **Orders:** 2,874 confirmed, 169 cancelled after a declined payment, 0 left open. Checkout to confirmed took 2.3 s (median) and 3.7 s (p95).
+- **Databases:** every comparison between stock, reservations, orders, payments and the shown stock found 0 differences.
+
+All 29 smoke checks passed on the live site afterwards.
 
 ### Development machine
 
@@ -87,6 +103,7 @@ Stopping Kafka and the notification worker raised the right alerts, and they cle
 
 ## Known limits
 
+- **The server was no faster than the 4-core development machine,** although it has 8 processors. We have not found out why. Cloud processors are often half a physical core each, but that is a guess until the dashboard of such a run is studied.
 - **A freshly started system is slow.** Right after a restart, the same 3,000 requests/s gave a p95 of 3 seconds for the product list and 2 failed checkouts out of 1,047. Java needs a few minutes of traffic to reach full speed. Run the load test once after each deployment to warm it up.
 - **Under overload, a few checkouts can get 503** when inventory takes longer than 3 seconds. They are safe to send again.
 - **The load generator shares the server,** so the numbers are lower than the system could reach.
@@ -98,7 +115,7 @@ Stopping Kafka and the notification worker raised the right alerts, and they cle
 
 **How do you know nothing was oversold?** PostgreSQL refuses it by constraint, the dashboard shows it live, and the load test compares the stock with every single reservation.
 
-**What breaks first at 10 times the load?** The processors. At the limit all cores were busy, while the database pool had room. The first step is to run more copies of the catalog and inventory services on more machines. After that, one very popular product is limited by its single stock row.
+**What breaks first at 10 times the load?** Most likely the processors. On the development machine, at the limit, all cores were busy, while the database pool had room. The first step is to run more copies of the catalog and inventory services on more machines. After that, one very popular product is limited by its single stock row.
 
 **How do you follow one failed order?** Paste its ID in the dashboard. Each status change is there, with the reason and the time.
 

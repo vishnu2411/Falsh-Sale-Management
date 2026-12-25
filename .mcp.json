@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "flash-sale-ops": {
+      "type": "http",
+      "url": "${FLASH_SALE_URL:-http://localhost}/mcp",
+      "headers": {
+        "Authorization": "Bearer ${OPS_TOKEN}"
+      }
+    }
+  }
+}

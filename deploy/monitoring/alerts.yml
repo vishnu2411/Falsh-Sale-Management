@@ -15,6 +15,11 @@ groups:
             / sum by (service) (rate(http_server_requests_seconds_count[1m])) > 0.01
         for: 30s
         annotations: {summary: "More than 1% of requests to {{ $labels.service }} fail"}
+      - alert: BuyersSeeErrors
+        expr: |
+          sum(rate(caddy_http_request_duration_seconds_count{handler="request_body",code=~"5.."}[1m]))
+            / sum(rate(caddy_http_request_duration_seconds_count{handler="request_body"}[1m])) > 0.01
+        annotations: {summary: "More than 1% of all requests to the site fail"}
       - alert: EventsNotSent
         expr: flashsale_outbox_oldest_seconds > 30
         annotations: {summary: "{{ $labels.service }} has events waiting for more than 30 seconds. Is Kafka down?"}

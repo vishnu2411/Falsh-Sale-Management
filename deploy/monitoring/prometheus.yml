@@ -6,4 +6,8 @@ scrape_configs:
   - job_name: services
     metrics_path: /actuator/prometheus
     static_configs:
-      - targets: [catalog:8080, inventory:8080, checkout:8080, notifications:8080]
+      - targets: [catalog:8080, inventory:8080, checkout:8080, notifications:8080, ops:8080]
+  # What buyers see, including failures that never reach a service.
+  - job_name: edge
+    static_configs:
+      - targets: [edge:9180]

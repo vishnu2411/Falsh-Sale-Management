@@ -1,6 +1,6 @@
 # Flash Sale Management
 
-Flash-sale backend: three Spring Boot services and a notification worker on PostgreSQL, Kafka and Redis, run with Docker Compose on one server. The project is scored by automated tests and a walkthrough, so correct behaviour and explainable code both matter.
+Flash-sale backend: three Spring Boot services, a notification worker and an operations service on PostgreSQL, Kafka and Redis, run with Docker Compose on one server. The project is scored by automated tests and a walkthrough, so correct behaviour and explainable code both matter.
 
 ## How we work
 
@@ -60,20 +60,21 @@ Java 25 and Docker are required. Tests start their own PostgreSQL, Kafka and Red
 | `scripts/rebuild-catalog.sh` | Rebuilds the product list from Kafka while the system runs |
 | `scripts/load-test.sh` | Plays the 8 PM sale, then checks the databases for overselling. `RATE=1500 BUYERS=40` for a small machine |
 
-Load test for one popular product only: `load/hot-product.js`, with its command at the top of the file. The dashboard is at `/grafana`.
+Load test for one popular product only: `load/hot-product.js`, with its command at the top of the file. The dashboard is at `/grafana`. `.mcp.json` connects Claude Code to the tools of the system at `FLASH_SALE_URL`, using `OPS_TOKEN`.
 
 ## Layout
 
 | Path | Holds |
 | --- | --- |
 | `contracts/` | OpenAPI file and event schemas. Change these before the code |
+| `ops-service/` | Restock suggestions, and the read-only MCP tools at `/mcp` for AI apps. No database |
 | `common/` | Error bodies, correlation IDs, tokens, per-user limits, Redis guard, outbox and relay, topics, event failures. No business rules |
 | `catalog-service/`, `inventory-service/`, `checkout-service/`, `notification-worker/` | One module per service |
 | `test-support/` | HTTP client, PostgreSQL, Kafka and Redis containers, and schema checks for tests |
 | `load/` | k6 load tests |
 | `deploy/`, `scripts/` | Edge proxy, database creation, monitoring, deployment, smoke test, load test |
 
-The dashboard and alerts use metric names, so rename a metric in both places. `deploy/Caddyfile` lists every public path. A new endpoint is unreachable until it is added there.
+The dashboard and alerts use metric names, so rename a metric in both places. `ops-service` also queries metrics and matches log messages by their text, so check `Investigator.java` when changing either. `deploy/Caddyfile` lists every public path. A new endpoint is unreachable until it is added there.
 
 ## Skills
 

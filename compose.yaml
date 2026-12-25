@@ -91,6 +91,18 @@ services:
       DATABASE_PASSWORD: ${NOTIFICATIONS_DB_PASSWORD:?}
     depends_on: {postgres: {condition: service_healthy}}
 
+  # Restock suggestions, and the tools that let an AI app look into the running system. Has no database.
+  ops:
+    <<: *service
+    mem_limit: 768m
+    build: {context: ., args: {SERVICE: ops-service}}
+    environment:
+      <<: *service-env
+      OPS_TOKEN: ${OPS_TOKEN:?run scripts/make-env.sh first}
+      OPS_TIME_ZONE: ${OPS_TIME_ZONE:-Asia/Kolkata}
+      PROMETHEUS_URL: http://prometheus:9090
+      LOKI_URL: http://loki:3100
+
   postgres:
     image: postgres:18-alpine
     restart: unless-stopped

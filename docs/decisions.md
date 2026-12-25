@@ -222,3 +222,35 @@ Performance statements here are expectations unless they link to a measurement.
 **Instead of:** Every request reading for itself when the cache has no fresh list.
 **Why:** Under load, a short Redis pause sent everyone to the database and used up its connections. Waiting for the read that is already running costs almost nothing.
 **We give up:** A few milliseconds of freshness for those who waited.
+
+## 32. The AI helper is a set of tools, not a chat
+
+**Instead of:** A chat page that sends logs to a paid model.
+**Why:** An AI app connects to our MCP server and brings its own model. The server needs no AI key, and it costs nothing.
+**We give up:** Answers for someone without an AI app.
+
+## 33. Our code finds the causes, the AI explains them
+
+**Instead of:** Letting the AI read raw logs and metrics.
+**Why:** Counting and comparing in code gives the same numbers every time and can be tested. The raw tools are still there for follow-up questions.
+**We give up:** Naming a kind of fault that no rule describes.
+**Change it when:** A real fault is reported as "no rule matched".
+
+## 34. The helper only reads, and has its own token
+
+**Instead of:** Letting it restart services or replay events, or reusing shoppers' tokens.
+**Why:** Text in a log could try to steer the AI. Without any tool that changes something, that can do no harm. Logs hold user IDs, so a shopper's token must not open them.
+**We give up:** Fixing a problem from the same conversation.
+
+## 35. Restock advice from stock events, kept in memory
+
+**Instead of:** Asking inventory, or a new database fed by order events.
+**Why:** Stock events hold both the sales and the times when a product was sold out. The speed counts only the time in stock, otherwise the products that sell out fastest would look slow. Kafka holds the history, so a restart rebuilds it.
+**We give up:** A long history, and a fast start once the topic is very large.
+**Change it when:** Advice should learn from earlier days.
+
+## 36. The edge proxy counts requests
+
+**Instead of:** Trusting only what services count.
+**Why:** When a service is down, its failures are counted by nobody else. In a test, buyers got 2,286 errors and our services had counted 1.
+**We give up:** A little work for each request.

@@ -6,10 +6,10 @@ Each consumer also has its own dead-letter topic, such as `catalog.dead-letters.
 
 | Topic | Key | Events | Sent by | Read by |
 | --- | --- | --- | --- | --- |
-| `inventory.stock.v1` | `store_id:product_id` | [StockChanged](stock-changed.schema.json) | Inventory | Catalog |
+| `inventory.stock.v1` | `store_id:product_id` | [StockChanged](stock-changed.schema.json) | Inventory | Catalog, restock suggestions |
 | `checkout.commands.v1` | `store_id:product_id` | [ConfirmReservation](confirm-reservation.schema.json), [ReleaseReservation](release-reservation.schema.json) | Checkout | Inventory |
 | `inventory.reservations.v1` | `store_id:product_id` | [ReservationConfirmed](reservation-confirmed.schema.json), [ReservationConfirmRejected](reservation-confirm-rejected.schema.json), [ReservationReleased](reservation-released.schema.json) | Inventory | Checkout |
-| `checkout.orders.v1` | `order_id` | [OrderConfirmed](order-confirmed.schema.json), [OrderCancelled](order-cancelled.schema.json) | Checkout | Notification worker, restock suggestions |
+| `checkout.orders.v1` | `order_id` | [OrderConfirmed](order-confirmed.schema.json), [OrderCancelled](order-cancelled.schema.json) | Checkout | Notification worker |
 
 ## Rules every event follows
 
