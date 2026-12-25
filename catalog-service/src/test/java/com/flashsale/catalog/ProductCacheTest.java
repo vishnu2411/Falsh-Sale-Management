@@ -6,9 +6,12 @@ import static org.awaitility.Awaitility.await;
 import com.flashsale.test.ApiClient;
 import com.flashsale.test.PostgresContainer;
 import com.flashsale.test.RedisContainer;
+import com.zaxxer.hikari.HikariDataSource;
 import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.Executors;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.MethodOrderer;
 import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Test;
@@ -32,6 +35,8 @@ class ProductCacheTest {
 
     @Autowired
     JdbcClient jdbc;
+    @Autowired
+    HikariDataSource database;
     @Autowired
     ProductCache cache;
     @Autowired
@@ -94,6 +99,25 @@ class ProductCacheTest {
         RedisContainer.whileHanging(redis, () -> assertThat(shown()).isEqualTo("6 miss"));
     }
 
+    /** The table is locked, so that every reader arrives while the first is still reading. */
+    @Test
+    void aCrowdReadsTheDatabaseOnce() throws Exception {
+        fill(7);
+        cache.changed(List.of(store));
+        try (var threads = Executors.newVirtualThreadPerTaskExecutor(); var blocker = database.getConnection()) {
+            blocker.setAutoCommit(false);
+            blocker.createStatement().execute("LOCK TABLE product_view");
+            var readers = IntStream.range(0, 200).mapToObj(n -> threads.submit(this::shown)).toList();
+            // The blocker itself and one reader, and it stays that way.
+            await().during(Duration.ofSeconds(1)).atMost(Duration.ofSeconds(20))
+                    .until(() -> database.getHikariPoolMXBean().getActiveConnections() == 2);
+            blocker.rollback();
+            for (var reader : readers) {
+                assertThat(reader.get()).startsWith("7 ");
+            }
+        }
+    }
+
     @Test
     @Order(Integer.MAX_VALUE)
     void showsTheLastListWhileTheDatabaseIsDown() {
@@ -103,6 +127,7 @@ class ProductCacheTest {
         docker.killContainerCmd(postgres.getContainerId()).exec();
 
         assertThat(shown()).isEqualTo("7 stale");
+        RedisContainer.whileHanging(redis, () -> assertThat(shown()).isEqualTo("7 stale"));
         assertThat(new ApiClient(port).get("/api/stores/never-seen/products").status()).isEqualTo(503);
     }
 }

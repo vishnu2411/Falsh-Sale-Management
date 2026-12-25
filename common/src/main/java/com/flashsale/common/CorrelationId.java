@@ -19,7 +19,21 @@ public final class CorrelationId {
     }
 
     /** Continues the work of an earlier request, such as one that an event came from. Close it when done. */
-    public static MDC.MDCCloseable use(String id) {
-        return MDC.putCloseable(LOG_KEY, id);
+    public static Scope use(String id) {
+        var before = MDC.get(LOG_KEY);
+        MDC.put(LOG_KEY, id);
+        // Put back what was there, because one piece of work can run inside another.
+        return () -> {
+            if (before == null) {
+                MDC.remove(LOG_KEY);
+            } else {
+                MDC.put(LOG_KEY, before);
+            }
+        };
+    }
+
+    public interface Scope extends AutoCloseable {
+        @Override
+        void close();
     }
 }

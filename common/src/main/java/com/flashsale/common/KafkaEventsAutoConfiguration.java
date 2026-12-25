@@ -65,6 +65,11 @@ public class KafkaEventsAutoConfiguration {
         }
 
         @Bean
+        OutboxMonitor outboxMonitor(JdbcClient jdbc) {
+            return new OutboxMonitor(jdbc);
+        }
+
+        @Bean
         Cleanup outboxCleanup(OutboxRelay relay) {
             return new Cleanup(relay);
         }

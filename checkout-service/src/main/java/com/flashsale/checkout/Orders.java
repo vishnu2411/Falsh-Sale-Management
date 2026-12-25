@@ -2,15 +2,19 @@ package com.flashsale.checkout;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.flashsale.checkout.InventoryClient.Held;
+import com.flashsale.common.AfterCommit;
 import com.flashsale.common.ApiException;
 import com.flashsale.common.CorrelationId;
 import com.flashsale.common.Outbox;
 import com.flashsale.common.Topics;
+import io.micrometer.core.instrument.Metrics;
 import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Consumer;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
@@ -46,6 +50,7 @@ class Orders {
                              String reason, Boolean refunded) {
     }
 
+    private static final Logger log = LoggerFactory.getLogger(Orders.class);
     private static final String SELECT = """
             SELECT id, reservation_id, user_id, store_id, product_id, qty, status, cancel_reason, correlation_id
             FROM orders\s""";
@@ -79,15 +84,22 @@ class Orders {
      */
     @Transactional
     public Order create(String userId, String key, Held held) {
-        jdbc.sql("""
+        var id = UUID.randomUUID();
+        boolean created = jdbc.sql("""
                         INSERT INTO orders (id, reservation_id, user_id, store_id, product_id, qty, correlation_id)
                         VALUES (:id, :reservationId, :userId, :storeId, :productId, :qty, :correlationId)
                         ON CONFLICT (reservation_id) DO NOTHING
                         """)
-                .param("id", UUID.randomUUID()).param("reservationId", held.reservationId()).param("userId", userId)
+                .param("id", id).param("reservationId", held.reservationId()).param("userId", userId)
                 .param("storeId", held.storeId()).param("productId", held.productId()).param("qty", held.qty())
                 .param("correlationId", CorrelationId.current())
-                .update();
+                .update() == 1;
+        if (created) {
+            AfterCommit.run(() -> {
+                Metrics.counter("flashsale.orders", "status", Status.PENDING_PAYMENT.name()).increment();
+                log.info("Order {} created for reservation {} of user {}", id, held.reservationId(), userId);
+            });
+        }
         return remember(userId, key, findByReservation(held.reservationId(), userId).orElseThrow());
     }
 
@@ -208,8 +220,19 @@ class Orders {
     }
 
     private void move(Order order, Status status, String reason) {
-        jdbc.sql("UPDATE orders SET status = ?, cancel_reason = ?, updated_at = now() WHERE id = ?")
-                .params(status.name(), reason, order.id()).update();
+        double seconds = jdbc.sql("""
+                        UPDATE orders SET status = ?, cancel_reason = ?, updated_at = now() WHERE id = ?
+                        RETURNING extract(epoch FROM now() - created_at)::float8
+                        """)
+                .params(status.name(), reason, order.id()).query(Double.class).single();
+        AfterCommit.run(() -> {
+            Metrics.counter("flashsale.orders", "status", status.name()).increment();
+            if (status == Status.CONFIRMED) {
+                Metrics.timer("flashsale.order.confirmed").record(Duration.ofMillis((long) (seconds * 1000)));
+            }
+            log.info("Order {} went from {} to {} after {} s{}", order.id(), order.status(), status, seconds,
+                    reason == null ? "" : ": " + reason);
+        });
     }
 
     /** Same key as inventory's own events, so commands for one product are handled in order. */

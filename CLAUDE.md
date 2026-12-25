@@ -54,12 +54,13 @@ Java 25 and Docker are required. Tests start their own PostgreSQL, Kafka and Red
 | `mvn verify` | Builds everything and runs all tests |
 | `mvn -pl common,test-support,inventory-service verify` | One service and what it needs |
 | `npx @redocly/cli@2 lint contracts/openapi.yaml` | Checks the API file |
-| `scripts/make-env.sh` | Writes `.env` with random secrets. Leaves an existing one alone |
+| `scripts/make-env.sh` | Writes `.env` with random secrets, or adds new ones to an existing file. Never changes a value |
 | `docker compose up -d --build --wait` | Starts the whole system on port 80 |
 | `python3 scripts/smoke.py http://localhost` | Calls every endpoint. Update it whenever an endpoint changes |
 | `scripts/rebuild-catalog.sh` | Rebuilds the product list from Kafka while the system runs |
+| `scripts/load-test.sh` | Plays the 8 PM sale, then checks the databases for overselling. `RATE=1500 BUYERS=40` for a small machine |
 
-Load test for one popular product: `load/hot-product.js`, with its command at the top of the file.
+Load test for one popular product only: `load/hot-product.js`, with its command at the top of the file. The dashboard is at `/grafana`.
 
 ## Layout
 
@@ -70,9 +71,9 @@ Load test for one popular product: `load/hot-product.js`, with its command at th
 | `catalog-service/`, `inventory-service/`, `checkout-service/`, `notification-worker/` | One module per service |
 | `test-support/` | HTTP client, PostgreSQL, Kafka and Redis containers, and schema checks for tests |
 | `load/` | k6 load tests |
-| `deploy/`, `scripts/` | Edge proxy, database creation, deployment, smoke test |
+| `deploy/`, `scripts/` | Edge proxy, database creation, monitoring, deployment, smoke test, load test |
 
-`deploy/Caddyfile` lists every public path. A new endpoint is unreachable until it is added there.
+The dashboard and alerts use metric names, so rename a metric in both places. `deploy/Caddyfile` lists every public path. A new endpoint is unreachable until it is added there.
 
 ## Skills
 

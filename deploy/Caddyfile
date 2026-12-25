@@ -35,6 +35,12 @@
 		}
 	}
 
+	# Asks for a password, unless GRAFANA_PUBLIC is true.
+	@dashboard path /grafana /grafana/*
+	handle @dashboard {
+		reverse_proxy grafana:3000
+	}
+
 	handle {
 		header Content-Type application/json
 		respond `{"error":"not_found","message":"No such path","correlation_id":"{http.request.uuid}"}` 404

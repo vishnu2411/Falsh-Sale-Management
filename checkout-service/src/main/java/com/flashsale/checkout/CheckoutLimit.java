@@ -1,6 +1,8 @@
 package com.flashsale.checkout;
 
 import com.flashsale.common.BusyException;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.binder.MeterBinder;
 import java.time.Duration;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
@@ -13,7 +15,7 @@ import org.springframework.stereotype.Component;
  * would take every database connection, and payment results would have to queue behind new orders.
  */
 @Component
-class CheckoutLimit {
+class CheckoutLimit implements MeterBinder {
 
     /** Explained in application.yml. */
     @ConfigurationProperties("flashsale.checkout")
@@ -27,6 +29,11 @@ class CheckoutLimit {
         // Fair, so the one who has waited longest goes first.
         this.places = new Semaphore(settings.maxAtOnce(), true);
         this.maxWait = settings.maxWait();
+    }
+
+    @Override
+    public void bindTo(MeterRegistry meters) {
+        meters.gauge("flashsale.checkout.waiting", places, Semaphore::getQueueLength);
     }
 
     <T> T run(Supplier<T> work) {

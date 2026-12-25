@@ -1,10 +1,12 @@
 package com.flashsale.inventory;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.flashsale.common.AfterCommit;
 import com.flashsale.common.ApiException;
 import com.flashsale.common.Outbox;
 import com.flashsale.common.Topics;
 import com.flashsale.inventory.StockTable.Counts;
+import io.micrometer.core.instrument.Metrics;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -12,6 +14,8 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Consumer;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.support.SqlArrayValue;
 import org.springframework.stereotype.Component;
@@ -50,6 +54,8 @@ class Reservations {
     private record Released(String storeId, String productId, UUID reservationId, String orderId, int qty,
                             String reason) {
     }
+
+    private static final Logger log = LoggerFactory.getLogger(Reservations.class);
 
     private final JdbcClient jdbc;
     private final StockTable stock;
@@ -135,6 +141,8 @@ class Reservations {
                 .query((row, n) -> row.getTimestamp("expires_at").toInstant())
                 .list().getFirst();
         stock.announce(product, counts.orElseThrow(), "reserved");
+        int units = quantities.stream().mapToInt(Integer::intValue).sum();
+        AfterCommit.run(() -> countUnits("reserved", units));
         if (counts.get().available() == 0) {
             soldOut.markAfterCommit(product, restocksBefore);
         }
@@ -203,8 +211,16 @@ class Reservations {
 
     private void announceSale(Row row, String orderId, Counts counts) {
         stock.announce(row.product(), counts, "confirmed");
+        AfterCommit.run(() -> {
+            countUnits("sold", row.qty());
+            log.info("Sold reservation {} to order {}", row.id(), orderId);
+        });
         outbox.add(Topics.RESERVATIONS, row.product().eventKey(), "ReservationConfirmed", 1,
                 new Confirmed(row.storeId(), row.productId(), row.id(), orderId, row.qty()));
+    }
+
+    private static void countUnits(String change, int units) {
+        Metrics.counter("flashsale.stock.units", "change", change).increment(units);
     }
 
     /** HELD, CONFIRMED, RELEASED or EXPIRED. Empty if there is no such reservation. */
@@ -217,6 +233,10 @@ class Reservations {
     public Outcome release(UUID id, String orderId, String reason) {
         return end(id, "RELEASED", orderId, row -> {
             stock.announce(row.product(), stock.putBackHeld(row.product(), row.qty()), "released");
+            AfterCommit.run(() -> {
+                countUnits("released", row.qty());
+                log.info("Released reservation {} of order {}: {}", id, orderId, reason);
+            });
             outbox.add(Topics.RESERVATIONS, row.product().eventKey(), "ReservationReleased", 1,
                     new Released(row.storeId(), row.productId(), id, orderId, row.qty(), reason));
         });
@@ -278,7 +298,9 @@ class Reservations {
                 .param("limit", limit)
                 .query(Row.class).list();
         if (!expired.isEmpty()) {
-            var counts = stock.putBackHeld(product, expired.stream().mapToInt(Row::qty).sum());
+            int units = expired.stream().mapToInt(Row::qty).sum();
+            var counts = stock.putBackHeld(product, units);
+            AfterCommit.run(() -> countUnits("expired", units));
             stock.announce(product, counts, "expired");
             for (var row : expired) {
                 outbox.add(Topics.RESERVATIONS, product.eventKey(), "ReservationReleased", 1,

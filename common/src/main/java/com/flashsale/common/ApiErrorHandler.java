@@ -1,5 +1,6 @@
 package com.flashsale.common;
 
+import io.micrometer.core.instrument.Metrics;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -32,6 +33,7 @@ class ApiErrorHandler extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler
     ResponseEntity<ApiError> handle(BusyException e) {
+        Metrics.counter("flashsale.refused", "reason", e.code()).increment();
         return ResponseEntity.status(e.status())
                 .header(HttpHeaders.RETRY_AFTER, String.valueOf(e.retryAfterSeconds()))
                 .body(new ApiError(e.code(), e.getMessage(), CorrelationId.current(), e.position()));

@@ -102,6 +102,8 @@ if os.environ.get("PAYMENT_WEBHOOK_SECRET"):
     check("a repeated webhook is accepted",
           call("POST", "/api/payments/webhook", webhook, signature(os.environ["PAYMENT_WEBHOOK_SECRET"])), 200, "received")
 check("internal paths stay private", call("GET", "/actuator/health"), 404, *ERROR)
+check("metrics stay private", call("GET", "/actuator/prometheus"), 404, *ERROR)
+check("the dashboard is up", call("GET", "/grafana/api/health"), 200, "database")
 check("internal calls stay private", call("POST", f"/internal/reservations/{held}/checkout", None, auth), 404, *ERROR)
 
 caches = [call("GET", "/api/stores/smoke-test/products")[2].get("X-Cache") for _ in range(3)]

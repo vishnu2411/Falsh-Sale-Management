@@ -5,6 +5,9 @@ import com.flashsale.common.BadEventException;
 import com.flashsale.common.EventErrors;
 import com.flashsale.common.EventReader;
 import com.flashsale.common.Topics;
+import io.micrometer.core.instrument.Metrics;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.TreeMap;
@@ -78,5 +81,8 @@ class StockListener extends AbstractConsumerSeekAware {
     private void save(Collection<Update> updates) {
         view.apply(updates);
         cache.changed(updates.stream().map(Update::storeId).collect(Collectors.toSet()));
+        // How old the shown stock was. After a rebuild this also counts very old events.
+        updates.forEach(update -> Metrics.timer("flashsale.catalog.delay")
+                .record(Duration.between(update.at(), Instant.now())));
     }
 }

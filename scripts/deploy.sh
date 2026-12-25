@@ -31,12 +31,14 @@ if [ ! -e .env ]; then
     SITE_ADDRESS="${ip//./-}.sslip.io"
   fi
   export PAYMENT_WEBHOOK_SECRET SITE_ADDRESS
-  scripts/make-env.sh
 fi
+# Also adds settings that are new in this version.
+scripts/make-env.sh
 
 docker compose up -d --build --wait --wait-timeout 300 --remove-orphans
-# Compose does not notice a changed Caddyfile, so the edge would keep running with the old one.
-docker compose up -d --wait --no-deps --force-recreate edge
+# Compose does not notice a changed settings file, so these would keep running with the old one.
+docker compose up -d --wait --no-deps --force-recreate edge prometheus loki alloy grafana
 docker compose ps
 echo
 echo "Running $(git rev-parse --short HEAD) at $(grep '^SITE_ADDRESS=' .env | cut -d= -f2-)"
+echo "The dashboard is at /grafana. User: admin. To see its password: sudo grep GRAFANA_PASSWORD $DIR/.env"

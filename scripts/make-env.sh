@@ -1,26 +1,31 @@
 #!/usr/bin/env bash
-# Writes .env with random secrets. Values already set in the environment are used instead.
-# Never overwrites a .env: the database keeps the passwords it was created with.
+# Writes .env with random secrets, and adds settings that are missing from an older one. Values already set in the
+# environment are used instead of random ones. Never changes a value that is there: the database keeps the passwords
+# it was created with.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-if [ -e .env ]; then
-  echo ".env already exists, leaving it alone"
-  exit 0
-fi
-
 secret() { od -An -N32 -tx1 /dev/urandom | tr -d ' \n'; }
 
+add() {
+  if ! grep -q "^$1=" .env; then
+    echo "$1=$2" >> .env
+    echo "Added $1 to .env"
+  fi
+}
+
 umask 077
-cat > .env <<EOF
-SITE_ADDRESS=${SITE_ADDRESS:-:80}
-AUTH_TOKEN_SECRET=${AUTH_TOKEN_SECRET:-$(secret)}
-PAYMENT_WEBHOOK_SECRET=${PAYMENT_WEBHOOK_SECRET:-$(secret)}
-EVAL_SETUP_ENABLED=${EVAL_SETUP_ENABLED:-true}
-POSTGRES_PASSWORD=$(secret)
-CATALOG_DB_PASSWORD=$(secret)
-INVENTORY_DB_PASSWORD=$(secret)
-CHECKOUT_DB_PASSWORD=$(secret)
-NOTIFICATIONS_DB_PASSWORD=$(secret)
-EOF
-echo "Wrote .env"
+touch .env
+# A file edited by hand may lack its last line break.
+[ -z "$(tail -c 1 .env)" ] || echo >> .env
+
+add SITE_ADDRESS "${SITE_ADDRESS:-:80}"
+add AUTH_TOKEN_SECRET "${AUTH_TOKEN_SECRET:-$(secret)}"
+add PAYMENT_WEBHOOK_SECRET "${PAYMENT_WEBHOOK_SECRET:-$(secret)}"
+add EVAL_SETUP_ENABLED "${EVAL_SETUP_ENABLED:-true}"
+add POSTGRES_PASSWORD "$(secret)"
+add CATALOG_DB_PASSWORD "$(secret)"
+add INVENTORY_DB_PASSWORD "$(secret)"
+add CHECKOUT_DB_PASSWORD "$(secret)"
+add NOTIFICATIONS_DB_PASSWORD "$(secret)"
+add GRAFANA_PASSWORD "${GRAFANA_PASSWORD:-$(secret)}"

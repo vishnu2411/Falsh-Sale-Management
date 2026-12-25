@@ -1,13 +1,12 @@
 package com.flashsale.catalog;
 
 import com.flashsale.common.RedisGuard;
-import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
-import org.springframework.data.redis.core.RedisCallback;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.script.RedisScript;
 import org.springframework.stereotype.Component;
 
 /**
@@ -24,6 +23,12 @@ class ProductCache {
     private static final long BELIEVED_FOR_MILLIS = 10_000;
     // Old lists are kept longer, to have something to show when the database is down.
     private static final Duration KEPT_FOR = Duration.ofMinutes(10);
+
+    // One command for all stores. A pipeline would open a new connection every time.
+    private static final RedisScript<Long> RAISE = RedisScript.of("""
+            for _, key in ipairs(KEYS) do redis.call('INCR', key) end
+            return #KEYS
+            """, Long.class);
 
     /**
      * @param change the store's change number now. Pass it to save()
@@ -70,12 +75,9 @@ class ProductCache {
 
     /** Call after the change is committed. Any earlier, and a reader could save the old list under the new number. */
     void changed(Collection<String> storeIds) {
-        guard.call(() -> redis.executePipelined((RedisCallback<Object>) connection -> {
-            for (var storeId : storeIds) {
-                connection.stringCommands().incr(changeKey(storeId).getBytes(StandardCharsets.UTF_8));
-            }
-            return null;
-        }), List.of());
+        if (!storeIds.isEmpty()) {
+            guard.call(() -> redis.execute(RAISE, storeIds.stream().map(ProductCache::changeKey).toList()), 0L);
+        }
     }
 
     private static String changeKey(String storeId) {

@@ -37,6 +37,7 @@ flashsale:
     # Groups being saved at once. Stays below the connection pool, so that expiry always gets a connection.
     max-concurrent-batches: 16
     expiry-interval: 1s
+  stock-monitor-interval: 5s
   eval:
     # The setup endpoint can reset stock, so it stays off unless someone turns it on.
     enabled: ${EVAL_SETUP_ENABLED:false}
