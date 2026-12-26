@@ -175,6 +175,33 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/RestockSuggestions'}
         '400': {$ref: '#/components/responses/BadRequest'}
+  /api/incident-report:
+    get:
+      operationId: reportIncident
+      tags: [operations]
+      summary: What went wrong at a time, with the likely causes
+      description: |
+        Finds the times in a question such as "Why did checkout errors spike at 20:03?" and compares that period with
+        the equally long one before it. One time means 5 minutes on either side, two times are a start and an end, and
+        without a time it is the last 10 minutes. At most 6 hours. Fixed rules name the causes. Log lines and IDs of
+        users and orders are left out.
+      security: []
+      parameters:
+        - name: question
+          in: query
+          schema: {type: string, maxLength: 200, default: ''}
+        - $ref: '#/components/parameters/CorrelationId'
+      responses:
+        '200':
+          description: The report
+          headers:
+            X-Correlation-ID: {$ref: '#/components/headers/CorrelationId'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/IncidentReport'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+        '503': {$ref: '#/components/responses/Unavailable'}
   /api/payments/webhook:
     post:
       operationId: paymentWebhook
@@ -418,6 +445,76 @@ components:
               runs_out_in_minutes: {type: integer, description: 0 if it is sold out}
               suggested_quantity: {type: integer, description: Units to add so that the stock lasts for `cover_minutes`}
               reason: {type: string}
+    IncidentReport:
+      type: object
+      description: Times are text with their time zone, such as `2026-12-25 20:03:00 +05:30`
+      required: [from, to, compared_with_from, requests, requests_before, likely_causes, buyers_saw, server_errors,
+                 refusals, slowest, signals, alerts, notes]
+      properties:
+        from: {type: string}
+        to: {type: string}
+        compared_with_from: {type: string, description: Start of the period before. It ends at `from`}
+        requests: {type: integer}
+        requests_before: {type: integer}
+        likely_causes:
+          type: array
+          description: The surest first
+          items:
+            type: object
+            required: [cause, evidence]
+            properties:
+              cause: {type: string}
+              evidence: {type: array, items: {type: string}}
+        buyers_saw:
+          type: array
+          description: Failed requests as counted at the front door, also when a service was down
+          items: {$ref: '#/components/schemas/IncidentErrors'}
+        server_errors: {type: array, items: {$ref: '#/components/schemas/IncidentErrors'}}
+        refusals:
+          type: array
+          description: Correct answers such as sold out (409) and slow down (429)
+          items: {$ref: '#/components/schemas/IncidentErrors'}
+        slowest:
+          type: array
+          items:
+            type: object
+            properties:
+              service: {type: string}
+              endpoint: {type: string}
+              worst_p95_seconds: {type: number}
+              at: {type: string}
+              before_p95_seconds: {type: [number, 'null']}
+        signals:
+          type: array
+          items:
+            type: object
+            properties:
+              name: {type: string}
+              service: {type: string}
+              worst: {type: number}
+              at: {type: string}
+              before: {type: number}
+        alerts:
+          type: array
+          items:
+            type: object
+            properties:
+              name: {type: string}
+              about: {type: string}
+              from: {type: string}
+              to: {type: string}
+        notes: {type: array, items: {type: string}}
+    IncidentErrors:
+      type: object
+      properties:
+        service: {type: string}
+        endpoint: {type: string}
+        status: {type: string}
+        count: {type: integer}
+        before: {type: integer, description: The same in the period before}
+        first: {type: string}
+        last: {type: string}
+        worst_minute: {type: string}
     Error:
       type: object
       required: [error, message, correlation_id]

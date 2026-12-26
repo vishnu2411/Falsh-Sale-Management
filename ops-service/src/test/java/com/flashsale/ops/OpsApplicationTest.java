@@ -181,6 +181,31 @@ class OpsApplicationTest {
     }
 
     @Test
+    void anyoneCanAskWhatWentWrongButSeesNoIds() {
+        var order = UUID.randomUUID().toString();
+        monitoring.answers.put("level=~", List.of(line("checkout", 100,
+                json("WARN", "Inventory did not answer for " + order + " at 10.0.0.7", "secret-correlation"))));
+
+        var answer = api.get("/api/incident-report?question=why%20did%20checkout%20fail%2010m%20ago%3F");
+
+        assertThat(answer.status()).isEqualTo(200);
+        assertThat(answer.body().path("likely_causes").toString())
+                .contains("Checkout got no answer from the inventory service", "(hidden) at (hidden)");
+        assertThat(answer.raw().body()).doesNotContain(order, "10.0.0.7", "secret-correlation", "warnings_and_errors");
+        assertThat(answer.body().path("notes").toString()).contains("The site got no requests in this period");
+    }
+
+    @Test
+    void refusesQuestionsItCannotRead() {
+        for (var question : List.of("yesterday", "at%2025:00", "x".repeat(201))) {
+            var answer = api.get("/api/incident-report?question=" + question);
+            assertThat(answer.status()).as(question).isEqualTo(400);
+            assertThat(answer.error()).isEqualTo("invalid_request");
+        }
+        assertThat(monitoring.queries).isEmpty();
+    }
+
+    @Test
     void severalServicesWithoutADatabasePointToTheDatabaseServer() {
         monitoring.answers.put("level=~", List.of(
                 line("checkout", 100, json("WARN", "The database is not available: timeout", "a")),

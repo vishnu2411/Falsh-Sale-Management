@@ -19,6 +19,7 @@ A new service, [ops-service](../../ops-service/src/main/java/com/flashsale/ops),
 | `search_logs`, `query_metrics` | Anything the others do not cover |
 | `restock_suggestions` | What to restock first |
 
+- **A page for everyone, added on 26 December 2026:** [/what-went-wrong](../../deploy/site/what-went-wrong.html) takes a question such as "Why did checkout errors spike at 20:03?" and shows the likely causes with their evidence. It needs no token and no AI app. It shows the report of `investigate` without log lines and IDs, through `GET /api/incident-report`.
 - **Counting at the front door:** the edge proxy now reports its own request counts. See "Problems found".
 
 ## Why it was done this way
@@ -38,6 +39,7 @@ A new service, [ops-service](../../ops-service/src/main/java/com/flashsale/ops),
 | We chose | Instead of | What we gain | What we give up | Change it when |
 | --- | --- | --- | --- | --- |
 | Tools for an AI app (MCP) | A chat page with a model behind it | No AI key or cost on the server, and any MCP app works | You need such an app to ask | Staff without an AI app need answers |
+| A public page with the findings | Only the tools behind a token | Anyone can try it in a browser | Anyone can see our failures, and it understands only the time in a question | This becomes a real business |
 | Rules find the causes | Giving the AI raw logs and metrics | The same question gets the same numbers | A new kind of fault has no rule. The AI then has to search by itself | A fault appears that no rule names |
 | Reading stock events | Asking the inventory service | No load on the service that must not fail | Suggestions trail sales by up to a few seconds | Not planned |
 | Memory only | A database | Nothing to set up on the running server | Reads the whole topic at each start | Starting takes too long |
@@ -99,7 +101,11 @@ The reports were read by Claude, which also built the helper. The tools were cal
 
 **Load test:** the same as in Phase 6 with 1,500 requests/s asked. 59,601 requests, 0 failed, 0 oversold, every comparison between databases 0, product list p95 21 ms. So the edge's new counters cost nothing we could see at this load. We did not repeat the run at 3,000.
 
+**The public page, 26 December 2026:** on the same kind of development machine, inventory was frozen from 22:22:19 to 22:22:32 during a sale of about 700 requests a second. Asked in a browser about 22:21:30 to 22:23:30, the page said that inventory did not answer from 22:22:20 to 22:22:25, and that 4 requests failed. Above it, it named catalog, which had missed two readings while the system was still warming up. Of 12 questions sent at once, 6 were answered and 6 were told to try again. The first attempt found a mistake: an end time still to come was taken for yesterday's, so the question was refused. That is fixed and has a test.
+
 ## Known limits
+
+- **The public page reads only the time.** "Why did checkout fail at 20:03?" and "Why did payments fail at 20:03?" get the same report. For follow-up questions, connect an AI app.
 
 - **A report shows what fits together in time, not proof.** The rules know the faults we thought of. For anything else it says that no rule matched.
 - **Short faults can hide.** Services are read every 5 seconds, so a shorter gap may leave only log lines.

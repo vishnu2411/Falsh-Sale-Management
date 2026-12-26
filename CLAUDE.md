@@ -73,7 +73,7 @@ Load test for one popular product only: `load/hot-product.js`, with its command 
 | Path | Holds |
 | --- | --- |
 | `contracts/` | OpenAPI file and event schemas. Change these before the code |
-| `ops-service/` | Restock suggestions, and the read-only MCP tools at `/mcp` for AI apps. No database |
+| `ops-service/` | Restock suggestions, the public incident report, and the read-only MCP tools at `/mcp` for AI apps. No database |
 | `common/` | Error bodies, correlation IDs, tokens, per-user limits, Redis guard, outbox and relay, topics, event names and keys, event failures. No business rules |
 | `catalog-service/`, `inventory-service/`, `checkout-service/`, `notification-worker/` | One module per service |
 | `test-support/` | HTTP client, PostgreSQL, Kafka and Redis containers, and schema checks for tests |
