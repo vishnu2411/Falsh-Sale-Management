@@ -7,6 +7,7 @@ Flash-sale backend: three Spring Boot services, a notification worker and an ope
 - Work goes one phase at a time, in the order in `docs/phases/README.md`. Do not start a phase until the owner asks for it.
 - A phase is finished only when its checks pass and `docs/phases/phase-N-<name>.md` is written. Use the `finish-phase` skill.
 - Record every choice between real alternatives in `docs/decisions.md`, in the same commit as the code it affects.
+- Keep `README.md` (feature status, AI usage log) and `ARCHITECTURE.md` (diagram, data model) true when a change affects them.
 - Report results as they are. Never write a number in the docs that was not measured, and say where it was measured.
 
 ## Rules that must never break
