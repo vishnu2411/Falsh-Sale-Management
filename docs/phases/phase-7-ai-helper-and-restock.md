@@ -54,6 +54,8 @@ A new service, [ops-service](../../ops-service/src/main/java/com/flashsale/ops),
 - **Successes and failures were counted together.** Lines are grouped by ignoring numbers, and that also ignored the status in "answered 503". A test covers this.
 - **A new error does not show up in Prometheus's own `increase()`.** The counter for an error does not exist until it first happens, so the first errors are missed. The helper reads the raw counters and works it out itself.
 
+- **On the live site the helper counted no requests at all.** With a domain name, Caddy puts the site's handlers one level deeper and stops counting the one we read. All our tests ran without a name, so since this phase went live its report said "0 requests", and the alert `BuyersSeeErrors` could not fire there. Both now read a counter that works either way, and the smoke test checks it.
+
 ## How to check it
 
 ```bash
@@ -129,4 +131,4 @@ The reports were read by Claude, which also built the helper. The tools were cal
 ## What the next phase needs to know
 
 - `investigate` is a good judge for the chaos test: kill something, then compare its report with what was done.
-- `docker compose logs edge` does not show failed requests. Use the metric `caddy_http_request_duration_seconds_count{handler="request_body"}`.
+- `docker compose logs edge` does not show failed requests. Use the metric `caddy_http_request_duration_seconds_count{handler="subroute"}`.

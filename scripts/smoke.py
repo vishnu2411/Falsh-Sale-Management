@@ -167,6 +167,9 @@ def check_incident_report(smoke):
 
     smoke.check("anyone can ask what went wrong", ask("Why did checkout errors spike 10 minutes ago?"), 200,
                 "from", "requests", "likely_causes", "buyers_saw")
+    # The counts come from the edge proxy, which is read every few seconds.
+    counted, _ = wait_until(lambda: ask("the last minutes")[1].get("requests"), 20, 1)
+    smoke.report(bool(counted), f"it counts the requests to this site: {counted}")
     smoke.check("an unclear time is refused", ask("yesterday"), 400, *ERROR)
     with urllib.request.urlopen(smoke.base + "/what-went-wrong", timeout=20) as page:
         smoke.report(page.status == 200 and b"<h1>What went wrong?</h1>" in page.read(), "the page for that opens")
