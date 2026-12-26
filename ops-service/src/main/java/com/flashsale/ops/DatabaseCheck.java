@@ -53,7 +53,7 @@ record DatabaseCheck(SortedSet<String> failed, SortedSet<String> waiting, List<S
         if (services.isEmpty() || failed.size() > 1) {
             return Optional.empty();
         }
-        return Optional.of(new Cause(String.join(", ", services) + " had to wait for database connections. Either there "
-                + "was more work than connections, or PostgreSQL was slow", evidence));
+        return Optional.of(new Cause(String.join(", ", services) + " had to wait for database connections. Either "
+                + "there was more work than connections, or PostgreSQL was slow", evidence));
     }
 }
