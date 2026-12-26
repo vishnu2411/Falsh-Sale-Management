@@ -62,23 +62,32 @@ To see an alert, run `docker compose stop kafka` and buy something. "EventsNotSe
 
 ### Deployed server
 
-Measured on 25 December 2026 at commit 31cc717, on a Google Cloud server with 8 processors and 31 GB, which also ran the load generator. The command was `scripts/load-test.sh` with its default settings: 3,000 requests and 50 new buyers a second for 60 seconds, after a warm-up.
+Measured on 26 December 2026 at commit 86838a7, the version with every phase and the code clean-up, on a Google Cloud server with 8 processors and 31 GB, which also ran the load generator. The command was `scripts/load-test.sh` with its default settings: 3,000 requests and 50 new buyers a second for 60 seconds, after a warm-up.
 
 | Request | Answered | Sold out | Slow down | Failed | Median | p95 | p99 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Product list | 108,303 | 0 | 0 | 0 | 379 ms | 1,272 ms | 1,772 ms |
-| Reserve the popular product | 500 | 55,806 | 0 | 0 | 367 ms | 1,222 ms | 1,722 ms |
-| Reserve | 3,043 | 0 | 0 | 0 | 338 ms | 1,109 ms | 1,612 ms |
-| Checkout | 3,043 | 0 | 0 | 0 | 287 ms | 838 ms | 1,354 ms |
-| Order status | 7,519 | 0 | 0 | 0 | 201 ms | 804 ms | 1,484 ms |
+| Product list | 107,632 | 0 | 0 | 0 | 403 ms | 1,283 ms | 1,770 ms |
+| Reserve the popular product | 500 | 54,917 | 0 | 0 | 469 ms | 1,354 ms | 1,797 ms |
+| Reserve | 3,037 | 0 | 0 | 0 | 397 ms | 1,269 ms | 1,716 ms |
+| Checkout | 3,037 | 0 | 0 | 0 | 313 ms | 881 ms | 1,352 ms |
+| Order status | 7,191 | 0 | 0 | 0 | 231 ms | 861 ms | 1,477 ms |
 
-- **Speed:** about 2,742 requests a second at the peak, 178,214 in total. Another 30,495 could not be sent in time, so this is close to the limit with the load generator on the same server.
+- **Speed:** about 2,713 requests a second at the peak, 176,314 in total. Another 32,118 could not be sent in time, so this is close to the limit with the load generator on the same server.
 - **Errors:** 0.
 - **Oversold:** 0. The popular product sold exactly 500 of 500 units.
-- **Orders:** 2,874 confirmed, 169 cancelled after a declined payment, 0 left open. Checkout to confirmed took 2.3 s (median) and 3.7 s (p95).
-- **Databases:** every comparison between stock, reservations, orders, payments and the shown stock found 0 differences.
+- **Orders:** 2,881 confirmed, 156 cancelled, 0 left open. Checkout to confirmed took 2.3 s (median) and 3.8 s (p95).
+- **Databases:** every comparison between stock, reservations, orders, payments, customer messages and the shown stock found 0 differences.
 
-All 29 smoke checks passed on the live site afterwards.
+The same test gave nearly the same numbers on 25 December 2026, at commit 31cc717:
+
+| | 25 December | 26 December |
+| --- | --- | --- |
+| Requests a second at the peak | 2,742 | 2,713 |
+| Product list, median and p95 | 379 and 1,272 ms | 403 and 1,283 ms |
+| Checkout, median and p95 | 287 and 838 ms | 313 and 881 ms |
+| Checkout to confirmed, median and p95 | 2.3 and 3.7 s | 2.3 and 3.8 s |
+| Failed | 0 of 178,214 | 0 of 176,314 |
+| Units oversold | 0 | 0 |
 
 ### Development machine
 
