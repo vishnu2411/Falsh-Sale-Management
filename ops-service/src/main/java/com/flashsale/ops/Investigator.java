@@ -57,7 +57,7 @@ class Investigator {
         causes.addAll(services.causes());
         causes.addAll(logCheck.infrastructureStops(infrastructure));
         causes.addAll(signals.causes());
-        database.oneServiceOverloaded().ifPresent(causes::add);
+        database.connectionsShort().ifPresent(causes::add);
         causes.addAll(logCheck.knownCauses(messages));
         causes.addAll(services.hints());
         return causes;

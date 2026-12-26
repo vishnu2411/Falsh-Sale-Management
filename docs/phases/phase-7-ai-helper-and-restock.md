@@ -93,6 +93,8 @@ In the first and third tests, a single missed reading of another service was lis
 
 After the last changes, the first two faults were repeated. With inventory killed, buyers got 2,021 errors according to the load generator, the helper reported exactly 2,021, and the new `BuyersSeeErrors` alert fired. With inventory frozen, it showed that purchases took 10 s at the edge.
 
+**Corrected on 26 December 2026:** under heavy load the helper said that PostgreSQL did not answer, although services were only queueing for connections. It now names PostgreSQL only when requests failed for want of the database in several services. On a 4-core development machine, an overload at 2,500 requests/s asked was reported as waiting, and a PostgreSQL frozen for 20 seconds was still named first.
+
 The reports were read by Claude, which also built the helper. The tools were called over HTTP, not from a separate AI app. Each report took less than 0.6 seconds.
 
 **Load test:** the same as in Phase 6 with 1,500 requests/s asked. 59,601 requests, 0 failed, 0 oversold, every comparison between databases 0, product list p95 21 ms. So the edge's new counters cost nothing we could see at this load. We did not repeat the run at 3,000.
@@ -101,6 +103,7 @@ The reports were read by Claude, which also built the helper. The tools were cal
 
 - **A report shows what fits together in time, not proof.** The rules know the faults we thought of. For anything else it says that no rule matched.
 - **Short faults can hide.** Services are read every 5 seconds, so a shorter gap may leave only log lines.
+- **A short database freeze in a quiet moment looks like a queue.** When only one service loses requests, the helper says that either the load or PostgreSQL may be the cause.
 - **Alerts miss most short faults.** All six lasted less than 30 seconds, and most alerts wait to avoid false alarms. Only `BuyersSeeErrors` fired, in the repeated kill.
 - **One token for everyone.** There is no record of who asked what, and changing the token means restarting the service.
 - **The edge does not say which service a failed request was for.** The helper works that out from which service was down.

@@ -194,6 +194,18 @@ class OpsApplicationTest {
     }
 
     @Test
+    void waitingForConnectionsInABusySaleDoesNotBlameTheDatabaseServer() {
+        long now = Instant.now().getEpochSecond();
+        monitoring.answers.put("hikaricp", List.of(
+                series(Map.of("service", "checkout-service"), now - 60, 12),
+                series(Map.of("service", "inventory-service"), now - 60, 23)));
+        var causes = tool("investigate", Map.of("from", "10m ago")).path("likely_causes");
+        assertThat(causes).hasSize(1);
+        assertThat(causes.path(0).path("cause").asString())
+                .startsWith("checkout, inventory had to wait for database connections");
+    }
+
+    @Test
     void saysWhenNothingIsWrong() {
         var report = tool("investigate", Map.of("from", "10m ago"));
         assertThat(report.path("likely_causes")).isEmpty();
