@@ -21,7 +21,8 @@ public class ApiException extends RuntimeException {
 
     /** Another service did not answer. Only for requests that are safe to send again. */
     public static ApiException unavailable(String what) {
-        return new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "unavailable", what + " is not answering. Try again shortly");
+        return new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "unavailable",
+                what + " is not answering. Try again shortly");
     }
 
     public HttpStatus status() {

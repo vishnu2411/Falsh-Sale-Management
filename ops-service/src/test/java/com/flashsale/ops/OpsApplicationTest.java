@@ -61,7 +61,8 @@ class OpsApplicationTest {
     }
 
     JsonNode rpc(String method, Object params) {
-        var response = api.post("/mcp", JSON.writeValueAsString(Map.of("jsonrpc", "2.0", "id", 1, "method", method, "params", params)),
+        var call = Map.of("jsonrpc", "2.0", "id", 1, "method", method, "params", params);
+        var response = api.post("/mcp", JSON.writeValueAsString(call),
                 "Authorization", "Bearer test-only-token", "Accept", "application/json, text/event-stream");
         assertThat(response.status()).as(response.raw().body()).isEqualTo(200);
         return response.body().path("result");
@@ -84,8 +85,9 @@ class OpsApplicationTest {
     String stock(String store, int available, int sold, int version, String reason, Instant at) {
         var event = """
                 {"event_id":"%s","type":"StockChanged","schema_version":1,"occurred_at":"%s","correlation_id":"c",
-                 "key":"%s:p1","data":{"store_id":"%s","product_id":"p1","initial":100,"available":%d,"held":0,"sold":%d,
-                 "version":%d,"reason":"%s"}}""".formatted(UUID.randomUUID(), at, store, store, available, sold, version, reason);
+                 "key":"%s:p1","data":{"store_id":"%s","product_id":"p1","initial":100,"available":%d,"held":0,
+                 "sold":%d,"version":%d,"reason":"%s"}}""".formatted(UUID.randomUUID(), at, store, store,
+                        available, sold, version, reason);
         assertThat(Contracts.problems("stock-changed", event)).isEmpty();
         return event;
     }
@@ -133,7 +135,8 @@ class OpsApplicationTest {
     @Test
     void listsItsTools() {
         var tools = rpc("tools/list", Map.of()).path("tools");
-        assertThat(tools.valueStream().map(tool -> tool.path("name").asString())).containsExactlyInAnyOrder("system_health",
+        assertThat(tools.valueStream().map(tool -> tool.path("name").asString()))
+                .containsExactlyInAnyOrder("system_health",
                 "investigate", "trace", "search_logs", "query_metrics", "restock_suggestions");
         assertThat(tools.valueStream()).allMatch(tool -> tool.path("annotations").path("readOnlyHint").asBoolean());
     }
@@ -149,16 +152,21 @@ class OpsApplicationTest {
                 series(Map.of("service", "edge", "status", "200"), eight - 605, 100, eight - 5, 700, eight + 100, 800),
                 series(Map.of("service", "edge", "status", "502"), eight + 180, 10),
                 series(Map.of("service", "edge", "status", "503"), eight + 185, 90)));
-        monitoring.answers.put("process_start", List.of(series(Map.of("instance", "inventory:8080"), eight + 190, eight + 184)));
-        monitoring.answers.put("up", List.of(series(Map.of("instance", "inventory:8080"), eight + 175, 0, eight + 180, 0, eight + 185, 1)));
+        monitoring.answers.put("process_start",
+                List.of(series(Map.of("instance", "inventory:8080"), eight + 190, eight + 184)));
+        monitoring.answers.put("up",
+                List.of(series(Map.of("instance", "inventory:8080"), eight + 175, 0, eight + 180, 0, eight + 185, 1)));
         monitoring.answers.put("level=~", List.of(
                 line("checkout", eight + 181, json("WARN", "Inventory did not answer: timeout after 3000 ms", "abc-1")),
-                line("checkout", eight + 182, json("WARN", "Inventory did not answer: timeout after 3001 ms", "abc-2"))));
+                line("checkout", eight + 182,
+                        json("WARN", "Inventory did not answer: timeout after 3001 ms", "abc-2"))));
 
         var report = tool("investigate", Map.of("from", "2026-12-24 20:00", "to", "2026-12-24 20:10"));
 
-        assertThat(report.path("likely_causes").toString()).contains("inventory stopped and was started again", "logged no orderly shutdown",
-                "from 2026-12-24 20:02:55 +05:30 to 2026-12-24 20:03:00 +05:30", "Checkout got no answer from the inventory service");
+        assertThat(report.path("likely_causes").toString()).contains("inventory stopped and was started again",
+                "logged no orderly shutdown",
+                "from 2026-12-24 20:02:55 +05:30 to 2026-12-24 20:03:00 +05:30",
+                "Checkout got no answer from the inventory service");
         var error = report.path("server_errors").path(0);
         assertThat(error.path("count").asInt()).isEqualTo(90);
         assertThat(error.path("before").asInt()).isZero();
@@ -168,7 +176,8 @@ class OpsApplicationTest {
         assertThat(report.path("notes").toString()).contains("10 failed requests are in no service's own numbers");
         // Both lines say the same, apart from a number. The fake gives them once for each part of the period.
         assertThat(report.path("warnings_and_errors")).hasSize(1);
-        assertThat(report.path("warnings_and_errors").path(0).path("example_correlation_id").asString()).isEqualTo("abc-1");
+        assertThat(report.path("warnings_and_errors").path(0).path("example_correlation_id").asString())
+                .isEqualTo("abc-1");
     }
 
     @Test
@@ -196,13 +205,15 @@ class OpsApplicationTest {
         var order = UUID.randomUUID().toString();
         var reservation = UUID.randomUUID().toString();
         monitoring.answers.put(order, List.of(line("checkout", 200,
-                json("INFO", "Order " + order + " created for reservation " + reservation + " of user u1", "buy-0001"))));
+                json("INFO", "Order " + order + " created for reservation " + reservation +
+                        " of user u1", "buy-0001"))));
         monitoring.answers.put(reservation, List.of(line("inventory", 100,
                 json("INFO", "Reserved 1 of s1:p1 for user u1 as reservation " + reservation, "hold-0001"))));
 
         var log = tool("trace", Map.of("id", order)).path("log");
 
-        assertThat(log.valueStream().map(line -> line.path("service").asString()).distinct()).containsExactly("inventory", "checkout");
+        assertThat(log.valueStream().map(line -> line.path("service").asString()).distinct())
+                .containsExactly("inventory", "checkout");
         assertThat(log.path(0).path("correlation_id").asString()).isEqualTo("hold-0001");
     }
 
@@ -218,14 +229,17 @@ class OpsApplicationTest {
     void explainsWhatIsWrongWithAQuestion() {
         assertThat(error("query_metrics", Map.of("promql", "broken("))).contains("parse error");
         assertThat(error("investigate", Map.of("from", "yesterday"))).contains("Cannot read the time");
-        assertThat(error("investigate", Map.of("from", "2026-12-24 20:00", "to", "2026-12-24 19:00"))).contains("is empty");
+        assertThat(error("investigate", Map.of("from", "2026-12-24 20:00", "to", "2026-12-24 19:00")))
+                .contains("is empty");
         assertThat(error("search_logs", Map.of("from", "20h ago"))).contains("at most 6 hours");
     }
 
     @Test
     void showsHowTheSystemIsDoing() {
-        monitoring.answers.put("up", List.of(series(Map.of("instance", "catalog:8080"), 1, 1), series(Map.of("instance", "checkout:8080"), 1, 0)));
-        monitoring.answers.put("ALERTS", List.of(series(Map.of("alertname", "ServiceDown", "instance", "checkout:8080"), 1, 1)));
+        monitoring.answers.put("up", List.of(series(Map.of("instance", "catalog:8080"), 1, 1),
+                series(Map.of("instance", "checkout:8080"), 1, 0)));
+        monitoring.answers.put("ALERTS",
+                List.of(series(Map.of("alertname", "ServiceDown", "instance", "checkout:8080"), 1, 1)));
         var health = tool("system_health", Map.of());
         assertThat(health.path("services_up").toString()).contains("catalog");
         assertThat(health.path("services_down").toString()).contains("checkout");

@@ -22,6 +22,7 @@ import org.springframework.boot.actuate.endpoint.annotation.Selector;
 import org.springframework.boot.actuate.endpoint.annotation.WriteOperation;
 import org.springframework.kafka.core.ConsumerFactory;
 import org.springframework.kafka.core.KafkaOperations;
+import org.springframework.kafka.support.KafkaHeaders;
 
 /**
  * Shows the events that this service set aside, and gives them to it again once the cause is fixed. The edge does not
@@ -35,6 +36,8 @@ public class DeadLettersEndpoint {
 
     private static final Logger log = LoggerFactory.getLogger(DeadLettersEndpoint.class);
     private static final int SHOWN = 50;
+    private static final int LONGEST_TEXT = 500;
+    private static final Duration POLL = Duration.ofMillis(500);
     /** Where the event came from first, because after a second failure Spring's own headers name the replay topic. */
     private static final String ORIGIN = "flashsale-origin";
     private static final String REPLAYS = "flashsale-replays";
@@ -58,7 +61,8 @@ public class DeadLettersEndpoint {
     private final String group;
     private final TopicPartition letters;
 
-    DeadLettersEndpoint(ConsumerFactory<String, String> consumers, KafkaOperations<String, String> kafka, String group) {
+    DeadLettersEndpoint(ConsumerFactory<String, String> consumers, KafkaOperations<String, String> kafka,
+                        String group) {
         this.consumers = consumers;
         this.kafka = kafka;
         this.group = group;
@@ -72,7 +76,7 @@ public class DeadLettersEndpoint {
             long waiting = end - consumer.position(letters);
             var events = new ArrayList<DeadLetter>();
             while (events.size() < SHOWN && consumer.position(letters) < end) {
-                consumer.poll(Duration.ofMillis(500)).forEach(message -> events.add(describe(message)));
+                consumer.poll(POLL).forEach(message -> events.add(describe(message)));
             }
             return new Waiting(waiting, events.stream().limit(SHOWN).toList());
         }
@@ -85,7 +89,7 @@ public class DeadLettersEndpoint {
             // Only what is there now. An event that fails again lands behind this, so this always ends.
             long end = end(consumer);
             while (consumer.position(letters) < end) {
-                for (var message : consumer.poll(Duration.ofMillis(500))) {
+                for (var message : consumer.poll(POLL)) {
                     if (message.offset() >= end) {
                         break;
                     }
@@ -103,7 +107,8 @@ public class DeadLettersEndpoint {
     }
 
     private Consumer<String, String> open() {
-        // By default Kafka would commit on closing, and merely looking at the events would count as having dealt with them.
+        // By default Kafka would commit on closing, and merely looking at the events would count as having dealt with
+        // them.
         var manual = new Properties();
         manual.put(ConsumerConfig.ENABLE_AUTO_COMMIT_CONFIG, "false");
         var consumer = consumers.createConsumer(group + ".dead-letters", null, "dead-letters", manual);
@@ -125,13 +130,13 @@ public class DeadLettersEndpoint {
     private static DeadLetter describe(ConsumerRecord<String, String> message) {
         var text = message.value();
         return new DeadLetter(message.offset(), Instant.ofEpochMilli(message.timestamp()), origin(message),
-                replays(message), message.key(), header(message, "kafka_dlt-exception-message"),
-                text == null || text.length() <= 500 ? text : text.substring(0, 500) + "...");
+                replays(message), message.key(), header(message, KafkaHeaders.DLT_EXCEPTION_MESSAGE),
+                text == null || text.length() <= LONGEST_TEXT ? text : text.substring(0, LONGEST_TEXT) + "...");
     }
 
     private static String origin(ConsumerRecord<String, String> message) {
         var known = header(message, ORIGIN);
-        return known != null ? known : header(message, "kafka_dlt-original-topic");
+        return known != null ? known : header(message, KafkaHeaders.DLT_ORIGINAL_TOPIC);
     }
 
     private static int replays(ConsumerRecord<String, String> message) {

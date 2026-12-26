@@ -53,7 +53,8 @@ public class KafkaEventsAutoConfiguration {
 
     @Bean
     @ConditionalOnProperty("spring.kafka.consumer.group-id")
-    DeadLettersEndpoint deadLettersEndpoint(ConsumerFactory<String, String> consumers, KafkaOperations<String, String> kafka,
+    DeadLettersEndpoint deadLettersEndpoint(ConsumerFactory<String, String> consumers,
+                                            KafkaOperations<String, String> kafka,
                                             @Value("${spring.kafka.consumer.group-id}") String group) {
         return new DeadLettersEndpoint(consumers, kafka, group);
     }

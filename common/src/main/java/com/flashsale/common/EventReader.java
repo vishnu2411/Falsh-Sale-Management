@@ -15,12 +15,12 @@ public class EventReader {
 
     public ReceivedEvent read(ConsumerRecord<String, String> message) {
         if (message.value() == null) {
-            throw new BadEventException("The message is empty", null);
+            throw new BadEventException("The message is empty");
         }
         try {
             var event = json.readValue(message.value(), ReceivedEvent.class);
             if (event == null) {
-                throw new BadEventException("The message is null", null);
+                throw new BadEventException("The message is null");
             }
             return event;
         } catch (JacksonException e) {
@@ -31,7 +31,7 @@ public class EventReader {
     /** @param schemaVersion the one version the caller understands */
     public <T> T data(ReceivedEvent event, int schemaVersion, Class<T> type) {
         if (event.schemaVersion() != schemaVersion) {
-            throw new BadEventException("Unknown schema_version " + event.schemaVersion() + " of " + event.type(), null);
+            throw new BadEventException("Unknown schema_version " + event.schemaVersion() + " of " + event.type());
         }
         try {
             return json.treeToValue(event.data(), type);

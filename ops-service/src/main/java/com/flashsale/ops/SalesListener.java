@@ -2,7 +2,10 @@ package com.flashsale.ops;
 
 import com.flashsale.common.BadEventException;
 import com.flashsale.common.EventReader;
+import com.flashsale.common.EventTypes;
+import com.flashsale.common.ProductKey;
 import com.flashsale.common.Topics;
+import com.flashsale.ops.Sales.Change;
 import java.util.List;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.slf4j.Logger;
@@ -41,10 +44,10 @@ class SalesListener {
         for (var message : messages) {
             try {
                 var event = events.read(message);
-                if (event.type().equals("StockChanged")) {
+                if (event.type().equals(EventTypes.STOCK_CHANGED)) {
                     var stock = events.data(event, 1, StockChanged.class);
-                    sales.changed(new Sales.Product(stock.storeId(), stock.productId()), stock.available(), stock.sold(),
-                            stock.version(), "seeded".equals(stock.reason()), event.occurredAt());
+                    sales.changed(new Change(new ProductKey(stock.storeId(), stock.productId()), stock.available(),
+                            stock.sold(), stock.version(), "seeded".equals(stock.reason()), event.occurredAt()));
                 }
             } catch (BadEventException e) {
                 // The catalog reads the same topic and has already set it aside in its dead-letter topic.

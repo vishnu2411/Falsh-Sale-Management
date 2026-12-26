@@ -3,6 +3,7 @@ package com.flashsale.common;
 import java.time.Duration;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.Lifecycle;
 import org.springframework.context.SmartLifecycle;
 import org.springframework.kafka.config.KafkaListenerEndpointRegistry;
 import org.springframework.kafka.core.KafkaAdmin;
@@ -14,6 +15,8 @@ import org.springframework.kafka.core.KafkaAdmin;
 class KafkaStartup implements SmartLifecycle {
 
     private static final Logger log = LoggerFactory.getLogger(KafkaStartup.class);
+    private static final Duration RETRY_AFTER = Duration.ofSeconds(2);
+    private static final Duration STOP_WITHIN = Duration.ofSeconds(5);
 
     private final KafkaAdmin admin;
     private final KafkaListenerEndpointRegistry listeners;
@@ -35,9 +38,9 @@ class KafkaStartup implements SmartLifecycle {
     private void run() {
         try {
             while (!createTopics()) {
-                Thread.sleep(2000);
+                Thread.sleep(RETRY_AFTER);
             }
-            listeners.getListenerContainers().forEach(container -> container.start());
+            listeners.getListenerContainers().forEach(Lifecycle::start);
             if (relay != null) {
                 relay.run();
             }
@@ -64,7 +67,7 @@ class KafkaStartup implements SmartLifecycle {
         }
         try {
             // Let the relay record what it has just sent. Otherwise those events are sent again.
-            if (!running.join(Duration.ofSeconds(5))) {
+            if (!running.join(STOP_WITHIN)) {
                 running.interrupt();
             }
         } catch (InterruptedException e) {

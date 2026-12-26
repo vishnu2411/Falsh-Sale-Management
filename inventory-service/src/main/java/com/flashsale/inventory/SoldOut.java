@@ -1,6 +1,7 @@
 package com.flashsale.inventory;
 
 import com.flashsale.common.AfterCommit;
+import com.flashsale.common.ProductKey;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;

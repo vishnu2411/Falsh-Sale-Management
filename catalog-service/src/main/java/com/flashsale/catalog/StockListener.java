@@ -4,12 +4,16 @@ import com.flashsale.catalog.ProductView.Update;
 import com.flashsale.common.BadEventException;
 import com.flashsale.common.EventErrors;
 import com.flashsale.common.EventReader;
+import com.flashsale.common.EventTypes;
+import com.flashsale.common.ProductKey;
 import com.flashsale.common.Topics;
 import io.micrometer.core.instrument.Metrics;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
+import java.util.SortedMap;
 import java.util.TreeMap;
 import java.util.stream.Collectors;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
@@ -47,18 +51,16 @@ class StockListener extends AbstractConsumerSeekAware {
     void receive(List<ConsumerRecord<String, String>> messages) {
         // Each update with the position of its message, so that a failure can name the right one.
         var updates = new TreeMap<Integer, Update>();
-        for (int i = 0; i < messages.size(); i++) {
+        for (int position = 0; position < messages.size(); position++) {
             try {
-                var event = events.read(messages.get(i));
-                if (event.type().equals("StockChanged")) {
-                    var data = events.data(event, 1, StockChanged.class);
-                    updates.put(i, new Update(data.storeId(), data.productId(), data.available(), data.version(),
-                            event.occurredAt()));
+                var update = read(messages.get(position));
+                if (update.isPresent()) {
+                    updates.put(position, update.get());
                 }
             } catch (BadEventException e) {
                 // Save the good ones before it. Spring then moves the bad one aside and calls again with the rest.
                 save(updates.values());
-                throw new BatchListenerFailedException("Bad event", e, i);
+                throw new BatchListenerFailedException("Bad event", e, position);
             }
         }
         try {
@@ -67,20 +69,35 @@ class StockListener extends AbstractConsumerSeekAware {
             if (EventErrors.isOutage(e)) {
                 throw e;
             }
-            // One event broke the whole group. Go one by one to find it, so that only that one is set aside.
-            updates.forEach((position, update) -> {
-                try {
-                    save(List.of(update));
-                } catch (RuntimeException culprit) {
-                    throw new BatchListenerFailedException("Could not save an event", culprit, position);
-                }
-            });
+            saveOneByOne(updates);
         }
+    }
+
+    /** Empty for a type of event that the catalog does not need. */
+    private Optional<Update> read(ConsumerRecord<String, String> message) {
+        var event = events.read(message);
+        if (!event.type().equals(EventTypes.STOCK_CHANGED)) {
+            return Optional.empty();
+        }
+        var data = events.data(event, 1, StockChanged.class);
+        return Optional.of(new Update(new ProductKey(data.storeId(), data.productId()), data.available(),
+                data.version(), event.occurredAt()));
+    }
+
+    /** One event broke the whole group. This finds it, so that only that one is set aside. */
+    private void saveOneByOne(SortedMap<Integer, Update> updates) {
+        updates.forEach((position, update) -> {
+            try {
+                save(List.of(update));
+            } catch (RuntimeException culprit) {
+                throw new BatchListenerFailedException("Could not save an event", culprit, position);
+            }
+        });
     }
 
     private void save(Collection<Update> updates) {
         view.apply(updates);
-        cache.changed(updates.stream().map(Update::storeId).collect(Collectors.toSet()));
+        cache.changed(updates.stream().map(update -> update.product().storeId()).collect(Collectors.toSet()));
         // How old the shown stock was. After a rebuild this also counts very old events.
         updates.forEach(update -> Metrics.timer("flashsale.catalog.delay")
                 .record(Duration.between(update.at(), Instant.now())));

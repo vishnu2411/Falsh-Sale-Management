@@ -67,6 +67,7 @@ class Restock {
         var left = speed.available() == 0 ? "Sold out now."
                 : "%d left, enough for about %d minutes.".formatted(speed.available(), minutesLeft);
         return new Suggestion(speed.product().storeId(), speed.product().productId(), speed.available(), speed.sold(),
-                Math.round(speed.perMinute() * 600) / 10.0, minutesLeft, missing(speed, coverMinutes), sold + " " + left);
+                Math.round(speed.perMinute() * 600) / 10.0, minutesLeft, missing(speed, coverMinutes),
+                sold + " " + left);
     }
 }

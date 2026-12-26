@@ -1,8 +1,10 @@
 package com.flashsale.common;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import org.apache.kafka.clients.admin.NewTopic;
+import org.apache.kafka.common.config.TopicConfig;
 import org.springframework.kafka.config.TopicBuilder;
 
 /** Every Kafka topic. contracts/events/README.md says who sends and reads each one. */
@@ -18,6 +20,7 @@ public final class Topics {
 
     private static final int PARTITIONS = 6;
     private static final String FOREVER = "-1";
+    private static final String ONE_DAY = String.valueOf(Duration.ofDays(1).toMillis());
 
     private Topics() {
     }
@@ -41,12 +44,14 @@ public final class Topics {
         // Compaction may drop old events but always keeps the newest for each product. Each holds full counts, so
         // the read model can be rebuilt at any time. The first day is kept whole, for looking into problems.
         topics.add(TopicBuilder.name(STOCK).partitions(PARTITIONS).compact()
-                .config("min.compaction.lag.ms", "86400000").build());
+                .config(TopicConfig.MIN_COMPACTION_LAG_MS_CONFIG, ONE_DAY).build());
         for (var name : List.of(RESERVATIONS, COMMANDS, ORDERS)) {
-            topics.add(TopicBuilder.name(name).partitions(PARTITIONS).config("retention.ms", FOREVER).build());
+            topics.add(TopicBuilder.name(name).partitions(PARTITIONS)
+                    .config(TopicConfig.RETENTION_MS_CONFIG, FOREVER).build());
         }
         if (group != null) {
-            topics.add(TopicBuilder.name(deadLetters(group)).partitions(1).config("retention.ms", FOREVER).build());
+            topics.add(TopicBuilder.name(deadLetters(group)).partitions(1)
+                    .config(TopicConfig.RETENTION_MS_CONFIG, FOREVER).build());
             topics.add(TopicBuilder.name(replays(group)).partitions(1).build());
         }
         return topics;

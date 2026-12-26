@@ -2,6 +2,7 @@ package com.flashsale.notification;
 
 import com.flashsale.common.CorrelationId;
 import com.flashsale.common.EventReader;
+import com.flashsale.common.EventTypes;
 import com.flashsale.common.Topics;
 import java.util.UUID;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
@@ -41,11 +42,11 @@ class OrderListener {
         var event = events.read(message);
         try (var ignored = CorrelationId.use(event.correlationId())) {
             switch (event.type()) {
-                case "OrderConfirmed" -> {
+                case EventTypes.ORDER_CONFIRMED -> {
                     var order = events.data(event, 1, OrderEnded.class);
                     tell(event.eventId(), "confirmed", order, "Your order is confirmed. Items: " + order.qty() + ".");
                 }
-                case "OrderCancelled" -> {
+                case EventTypes.ORDER_CANCELLED -> {
                     var order = events.data(event, 1, OrderEnded.class);
                     // A payment can arrive after an order was cancelled. The refund is then news of its own.
                     boolean refunded = Boolean.TRUE.equals(order.refunded());

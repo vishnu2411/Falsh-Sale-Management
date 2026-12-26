@@ -72,7 +72,8 @@ class StockListenerTest {
         // The first call saved the list, and the next event must not leave it showing 7.
         send(event("p", 6, 3));
         await().atMost(Duration.ofSeconds(5)).untilAsserted(() -> assertThat(
-                new ApiClient(port).get("/api/stores/" + store + "/products").body().at("/products/0/stock").asInt()).isEqualTo(6));
+                new ApiClient(port).get("/api/stores/" + store + "/products").body().at("/products/0/stock").asInt())
+                        .isEqualTo(6));
     }
 
     @Test
@@ -86,7 +87,8 @@ class StockListenerTest {
 
     @Test
     void setsBadEventsAsideAndCarriesOn() throws Exception {
-        send(event("before", 1, 1), "not json", event("p", 5, 1).replace("\"schema_version\":1", "\"schema_version\":9"),
+        send(event("before", 1, 1), "not json",
+                event("p", 5, 1).replace("\"schema_version\":1", "\"schema_version\":9"),
                 event("p", 4, 2).replace("\"available\":4", "\"available\":-4"), event("after", 2, 1));
 
         awaitStock("before", 1);

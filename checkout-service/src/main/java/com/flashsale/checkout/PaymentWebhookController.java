@@ -18,6 +18,14 @@ class PaymentWebhookController {
     private static final Set<String> FAILED = Set.of("failed", "failure", "declined");
 
     private record PaymentResult(String orderId, String status) {
+
+        boolean isUnderstood() {
+            return orderId != null && status != null && (succeeded() || FAILED.contains(status));
+        }
+
+        boolean succeeded() {
+            return SUCCEEDED.contains(status);
+        }
     }
 
     record Received(boolean received) {
@@ -35,14 +43,13 @@ class PaymentWebhookController {
 
     /** Answers 200 only after the result is saved. The provider sends it again after any other answer. */
     @PostMapping("/api/payments/webhook")
-    Received receive(@RequestHeader(name = "X-Signature", required = false) String header,
+    Received receive(@RequestHeader(name = WebhookSignature.HEADER, required = false) String header,
                      @RequestBody(required = false) byte[] sent) {
         var body = sent == null ? new byte[0] : sent;
         signature.check(header, body);
         var result = parse(body);
-        var paid = SUCCEEDED.contains(result.status());
-        var known = OrderController.uuid(result.orderId())
-                .map(id -> paid ? orders.paid(id) : orders.paymentFailed(id)).orElse(false);
+        var known = Uuids.parse(result.orderId())
+                .map(id -> result.succeeded() ? orders.paid(id) : orders.paymentFailed(id)).orElse(false);
         if (!known) {
             throw ApiException.notFound("Order");
         }
@@ -50,17 +57,15 @@ class PaymentWebhookController {
     }
 
     private PaymentResult parse(byte[] body) {
-        PaymentResult result = null;
         try {
-            result = json.readValue(body, PaymentResult.class);
+            var result = json.readValue(body, PaymentResult.class);
+            if (result != null && result.isUnderstood()) {
+                return result;
+            }
         } catch (JacksonException e) {
-            // Falls through to the same answer as a missing field.
+            // Gets the same answer as a missing field.
         }
-        if (result == null || result.orderId() == null || result.status() == null
-                || !(SUCCEEDED.contains(result.status()) || FAILED.contains(result.status()))) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "invalid_request",
-                    "order_id and status ('succeeded' or 'failed') are required");
-        }
-        return result;
+        throw new ApiException(HttpStatus.BAD_REQUEST, "invalid_request",
+                "order_id and status ('succeeded' or 'failed') are required");
     }
 }

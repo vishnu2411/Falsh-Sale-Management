@@ -25,6 +25,7 @@ class StartCheckoutController {
     @PostMapping("/internal/reservations/{id}/checkout")
     Reservations.Details start(@AuthenticationPrincipal Jwt user, @PathVariable UUID id) {
         return reservations.startCheckout(id, user.getSubject()).orElseThrow(() ->
-                new ApiException(HttpStatus.CONFLICT, "reservation_ended", "The reservation has expired or was released"));
+                new ApiException(HttpStatus.CONFLICT, "reservation_ended",
+                        "The reservation has expired or was released"));
     }
 }

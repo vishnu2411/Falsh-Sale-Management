@@ -1,29 +1,32 @@
 package com.flashsale.inventory;
 
-import com.fasterxml.jackson.annotation.JsonInclude;
+import static com.flashsale.inventory.ReservationStatus.CONFIRMED;
+import static com.flashsale.inventory.ReservationStatus.EXPIRED;
+import static com.flashsale.inventory.ReservationStatus.RELEASED;
+
 import com.flashsale.common.AfterCommit;
 import com.flashsale.common.ApiException;
-import com.flashsale.common.Outbox;
-import com.flashsale.common.Topics;
+import com.flashsale.common.ProductKey;
+import com.flashsale.inventory.ReservationTable.NewReservation;
+import com.flashsale.inventory.ReservationTable.Row;
 import com.flashsale.inventory.StockTable.Counts;
 import io.micrometer.core.instrument.Metrics;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Consumer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.jdbc.support.SqlArrayValue;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
  * The life of a reservation. Each public method is one transaction that changes the reservation, the stock counts and
  * the outbox together. Each locks the stock row first and reservations second, so two of them cannot deadlock.
+ *
+ * <p>The SQL is in {@link StockTable} and {@link ReservationTable}.
  */
 @Component
 class Reservations {
@@ -40,33 +43,33 @@ class Reservations {
     /** What a confirm or release did. ALREADY_DONE is a repeat of the same call and is as good as DONE. */
     enum Outcome { DONE, ALREADY_DONE, REJECTED }
 
-    private record Row(UUID id, String storeId, String productId, int qty, String status, String orderId) {
-        ProductKey product() {
-            return new ProductKey(storeId, productId);
+    /**
+     * Who gets units, before anything is written about them.
+     *
+     * @param answers one entry per request, in the same order. Empty means not enough stock was left
+     * @param counts  the stock after the last hold, or null if there was none
+     * @param soldOut true if not even one unit could be had
+     */
+    private record Grant(List<Optional<NewReservation>> answers, Counts counts, boolean soldOut) {
+
+        List<NewReservation> reservations() {
+            return answers.stream().flatMap(Optional::stream).toList();
         }
-    }
-
-    private record Confirmed(String storeId, String productId, UUID reservationId, String orderId, int qty) {
-    }
-
-    /** Null fields are left out, because a reservation that expires may never have had an order. */
-    @JsonInclude(JsonInclude.Include.NON_NULL)
-    private record Released(String storeId, String productId, UUID reservationId, String orderId, int qty,
-                            String reason) {
     }
 
     private static final Logger log = LoggerFactory.getLogger(Reservations.class);
 
-    private final JdbcClient jdbc;
     private final StockTable stock;
-    private final Outbox outbox;
+    private final ReservationTable table;
+    private final InventoryEvents events;
     private final SoldOut soldOut;
     private final ReservationProperties properties;
 
-    Reservations(JdbcClient jdbc, StockTable stock, Outbox outbox, SoldOut soldOut, ReservationProperties properties) {
-        this.jdbc = jdbc;
+    Reservations(StockTable stock, ReservationTable table, InventoryEvents events, SoldOut soldOut,
+                 ReservationProperties properties) {
         this.stock = stock;
-        this.outbox = outbox;
+        this.table = table;
+        this.events = events;
         this.soldOut = soldOut;
         this.properties = properties;
     }
@@ -80,79 +83,59 @@ class Reservations {
     @Transactional
     public List<Optional<Held>> reserve(ProductKey product, List<Request> requests) {
         long restocksBefore = soldOut.restocks();
-        var granted = new boolean[requests.size()];
-        int tooMany = Integer.MAX_VALUE;
-        var counts = stock.hold(product, requests.stream().mapToInt(Request::qty).sum());
-        if (counts.isPresent()) {
-            Arrays.fill(granted, true);
-        } else {
-            // Not enough for everyone, so go one by one in order of arrival. We hold no lock yet if the group
-            // failed, but each single hold checks the stock again, so that is safe.
-            for (int i = 0; i < granted.length; i++) {
-                int qty = requests.get(i).qty();
-                if (qty >= tooMany) {
-                    continue;
-                }
-                var single = stock.hold(product, qty);
-                if (single.isPresent()) {
-                    granted[i] = true;
-                    counts = single;
-                } else {
-                    tooMany = qty;
-                }
-            }
-        }
-
-        var ids = new ArrayList<UUID>();
-        var users = new ArrayList<String>();
-        var quantities = new ArrayList<Integer>();
-        for (int i = 0; i < granted.length; i++) {
-            if (granted[i]) {
-                ids.add(UUID.randomUUID());
-                users.add(requests.get(i).userId());
-                quantities.add(requests.get(i).qty());
-            }
-        }
-        if (ids.isEmpty()) {
+        var grant = holdStock(product, requests);
+        var reservations = grant.reservations();
+        if (reservations.isEmpty()) {
             // A typing mistake should not look like a sell-out. Asked once per group, not once per buyer.
             if (!stock.exists(product)) {
                 throw ApiException.notFound("Product");
             }
-            // Not even one unit could be had.
-            if (tooMany == 1) {
+            if (grant.soldOut()) {
                 soldOut.markAfterCommit(product, restocksBefore);
             }
             return requests.stream().map(request -> Optional.<Held>empty()).toList();
         }
-
-        // The database's clock sets the expiry and later judges it, so the services' clocks do not matter.
-        var expiresAt = jdbc.sql("""
-                        INSERT INTO reservation (id, store_id, product_id, user_id, qty, expires_at)
-                        SELECT id, :storeId, :productId, user_id, qty, now() + :ttlMillis * interval '1 millisecond'
-                        FROM unnest(:ids, :users, :quantities) AS buyer (id, user_id, qty)
-                        RETURNING expires_at
-                        """)
-                .param("storeId", product.storeId())
-                .param("productId", product.productId())
-                .param("ttlMillis", properties.ttl().toMillis())
-                .param("ids", new SqlArrayValue("uuid", ids.toArray()))
-                .param("users", new SqlArrayValue("text", users.toArray()))
-                .param("quantities", new SqlArrayValue("int4", quantities.toArray()))
-                .query((row, n) -> row.getTimestamp("expires_at").toInstant())
-                .list().getFirst();
-        stock.announce(product, counts.orElseThrow(), "reserved");
-        int units = quantities.stream().mapToInt(Integer::intValue).sum();
-        AfterCommit.run(() -> countUnits("reserved", units));
-        if (counts.get().available() == 0) {
+        var expiresAt = table.insert(product, reservations, properties.ttl());
+        events.stockChanged(product, grant.counts(), "reserved");
+        countUnitsAfterCommit("reserved", reservations.stream().mapToInt(NewReservation::qty).sum());
+        if (grant.counts().available() == 0) {
             soldOut.markAfterCommit(product, restocksBefore);
         }
+        return grant.answers().stream()
+                .map(answer -> answer.map(reservation -> new Held(reservation.id(), expiresAt)))
+                .toList();
+    }
 
-        var next = ids.iterator();
-        var results = new ArrayList<Optional<Held>>();
-        for (var ok : granted) {
-            results.add(ok ? Optional.of(new Held(next.next(), expiresAt)) : Optional.empty());
+    private Grant holdStock(ProductKey product, List<Request> requests) {
+        return stock.hold(product, requests.stream().mapToInt(Request::qty).sum())
+                .map(counts -> new Grant(requests.stream().map(Reservations::granted).toList(), counts, false))
+                .orElseGet(() -> holdOneByOne(product, requests));
+    }
+
+    /**
+     * Not enough for everyone, so go one by one in order of arrival. We hold no lock yet when the group failed, but
+     * each single hold checks the stock again, so that is safe.
+     */
+    private Grant holdOneByOne(ProductKey product, List<Request> requests) {
+        var answers = new ArrayList<Optional<NewReservation>>();
+        Counts latest = null;
+        int tooMany = Integer.MAX_VALUE;
+        for (var request : requests) {
+            // Whoever wants at least as much as someone already refused is not worth another query.
+            var counts = request.qty() < tooMany ? stock.hold(product, request.qty()) : Optional.<Counts>empty();
+            if (counts.isPresent()) {
+                latest = counts.get();
+                answers.add(granted(request));
+            } else {
+                tooMany = Math.min(tooMany, request.qty());
+                answers.add(Optional.empty());
+            }
         }
-        return results;
+        return new Grant(answers, latest, tooMany == 1);
+    }
+
+    private static Optional<NewReservation> granted(Request request) {
+        return Optional.of(new NewReservation(UUID.randomUUID(), request.userId(), request.qty()));
     }
 
     /**
@@ -165,21 +148,8 @@ class Reservations {
      */
     @Transactional
     public Optional<Details> startCheckout(UUID id, String userId) {
-        jdbc.sql("""
-                        UPDATE reservation
-                        SET expires_at = greatest(expires_at, now() + :holdMillis * interval '1 millisecond'),
-                            checkout_at = now()
-                        WHERE id = :id AND user_id = :userId AND status = 'HELD' AND expires_at > now()
-                          AND checkout_at IS NULL
-                        """)
-                .param("holdMillis", properties.paymentHold().toMillis()).param("id", id).param("userId", userId)
-                .update();
-        var found = jdbc.sql("""
-                        SELECT id AS reservation_id, store_id, product_id, qty, status = 'HELD' AND expires_at > now() AS open
-                        FROM reservation WHERE id = :id AND user_id = :userId
-                        """)
-                .param("id", id).param("userId", userId).query(Details.class).optional()
-                .orElseThrow(() -> ApiException.notFound("Reservation"));
+        table.extendOnce(id, userId, properties.paymentHold());
+        var found = table.findDetails(id, userId).orElseThrow(() -> ApiException.notFound("Reservation"));
         return found.open() ? Optional.of(found) : Optional.empty();
     }
 
@@ -189,13 +159,14 @@ class Reservations {
      */
     @Transactional
     public Outcome confirm(UUID id, String orderId) {
-        var outcome = end(id, "CONFIRMED", orderId, row -> announceSale(row, orderId, stock.sellHeld(row.product(), row.qty())));
+        var outcome = end(id, CONFIRMED, orderId,
+                row -> recordSale(row, orderId, stock.sellHeld(row.product(), row.qty())));
         return outcome == Outcome.REJECTED && retake(id, orderId) ? Outcome.DONE : outcome;
     }
 
     /** Runs after end(), which has locked the stock row, so nothing here can change underneath us. */
     private boolean retake(UUID id, String orderId) {
-        var row = find(id).filter(it -> it.status().equals("EXPIRED")).orElse(null);
+        var row = table.find(id).filter(it -> it.status() == EXPIRED).orElse(null);
         if (row == null) {
             return false;
         }
@@ -203,110 +174,69 @@ class Reservations {
         if (counts.isEmpty()) {
             return false;
         }
-        jdbc.sql("UPDATE reservation SET status = 'CONFIRMED', order_id = :orderId, ended_at = now() WHERE id = :id")
-                .param("orderId", orderId).param("id", id).update();
-        announceSale(row, orderId, counts.get());
+        table.confirmExpired(id, orderId);
+        recordSale(row, orderId, counts.get());
         return true;
     }
 
-    private void announceSale(Row row, String orderId, Counts counts) {
-        stock.announce(row.product(), counts, "confirmed");
-        AfterCommit.run(() -> {
-            countUnits("sold", row.qty());
-            log.info("Sold reservation {} to order {}", row.id(), orderId);
-        });
-        outbox.add(Topics.RESERVATIONS, row.product().eventKey(), "ReservationConfirmed", 1,
-                new Confirmed(row.storeId(), row.productId(), row.id(), orderId, row.qty()));
+    private void recordSale(Row row, String orderId, Counts counts) {
+        events.stockChanged(row.product(), counts, "confirmed");
+        events.confirmed(row.product(), row.id(), orderId, row.qty());
+        countUnitsAfterCommit("sold", row.qty());
+        AfterCommit.run(() -> log.info("Sold reservation {} to order {}", row.id(), orderId));
     }
 
-    private static void countUnits(String change, int units) {
-        Metrics.counter("flashsale.stock.units", "change", change).increment(units);
-    }
-
-    /** HELD, CONFIRMED, RELEASED or EXPIRED. Empty if there is no such reservation. */
-    Optional<String> status(UUID id) {
-        return find(id).map(Row::status);
+    /** Empty if there is no such reservation. */
+    Optional<ReservationStatus> status(UUID id) {
+        return table.find(id).map(Row::status);
     }
 
     /** Puts held units back on sale because the order did not go through. */
     @Transactional
     public Outcome release(UUID id, String orderId, String reason) {
-        return end(id, "RELEASED", orderId, row -> {
-            stock.announce(row.product(), stock.putBackHeld(row.product(), row.qty()), "released");
-            AfterCommit.run(() -> {
-                countUnits("released", row.qty());
-                log.info("Released reservation {} of order {}: {}", id, orderId, reason);
-            });
-            outbox.add(Topics.RESERVATIONS, row.product().eventKey(), "ReservationReleased", 1,
-                    new Released(row.storeId(), row.productId(), id, orderId, row.qty(), reason));
+        return end(id, RELEASED, orderId, row -> {
+            events.stockChanged(row.product(), stock.putBackHeld(row.product(), row.qty()), "released");
+            events.released(row.product(), id, orderId, row.qty(), reason);
+            countUnitsAfterCommit("released", row.qty());
+            AfterCommit.run(() -> log.info("Released reservation {} of order {}: {}", id, orderId, reason));
         });
     }
 
-    private Outcome end(UUID id, String status, String orderId, Consumer<Row> move) {
-        var found = find(id);
+    /** @param move changes the stock. It runs only for the one caller that ended the reservation */
+    private Outcome end(UUID id, ReservationStatus status, String orderId, Consumer<Row> move) {
+        var found = table.find(id);
         if (found.isEmpty()) {
             return Outcome.REJECTED;
         }
         stock.lock(found.get().product());
-        // Only one caller can move it out of HELD. The rest update no rows and must not touch the stock.
-        boolean won = jdbc.sql("""
-                        UPDATE reservation SET status = :status, order_id = :orderId, ended_at = now()
-                        WHERE id = :id AND status = 'HELD'
-                        """)
-                .param("status", status).param("orderId", orderId).param("id", id)
-                .update() == 1;
-        if (won) {
+        if (table.end(id, status, orderId)) {
             move.accept(found.get());
             return Outcome.DONE;
         }
         // Read again: it may have ended while we waited for the lock.
-        var now = find(id).orElseThrow();
-        return now.status().equals(status) && orderId.equals(now.orderId()) ? Outcome.ALREADY_DONE : Outcome.REJECTED;
+        var now = table.find(id).orElseThrow();
+        return now.status() == status && orderId.equals(now.orderId()) ? Outcome.ALREADY_DONE : Outcome.REJECTED;
     }
 
-    private Optional<Row> find(UUID id) {
-        return jdbc.sql("SELECT id, store_id, product_id, qty, status, order_id FROM reservation WHERE id = :id")
-                .param("id", id).query(Row.class).optional();
-    }
-
-    /** Products with something to expire. Takes no locks, so the answer can be out of date. */
     List<ProductKey> productsWithExpired() {
-        return jdbc.sql("""
-                        SELECT DISTINCT store_id, product_id FROM reservation
-                        WHERE status = 'HELD' AND expires_at <= now()
-                        """)
-                .query(ProductKey.class).list();
+        return table.productsWithExpired();
     }
 
     /** @return how many expired. Call again while it returns the limit */
     @Transactional
     public int expire(ProductKey product, int limit) {
         stock.lock(product);
-        var expired = jdbc.sql("""
-                        UPDATE reservation SET status = 'EXPIRED', ended_at = now()
-                        -- The time is checked twice. A checkout may extend a reservation after the inner query
-                        -- chose it, and PostgreSQL then checks only the outer conditions again.
-                        WHERE status = 'HELD' AND expires_at <= now() AND id IN (
-                            SELECT id FROM reservation
-                            WHERE store_id = :storeId AND product_id = :productId
-                              AND status = 'HELD' AND expires_at <= now()
-                            ORDER BY expires_at LIMIT :limit)
-                        RETURNING id, store_id, product_id, qty, status, order_id
-                        """)
-                .param("storeId", product.storeId())
-                .param("productId", product.productId())
-                .param("limit", limit)
-                .query(Row.class).list();
+        var expired = table.expire(product, limit);
         if (!expired.isEmpty()) {
             int units = expired.stream().mapToInt(Row::qty).sum();
-            var counts = stock.putBackHeld(product, units);
-            AfterCommit.run(() -> countUnits("expired", units));
-            stock.announce(product, counts, "expired");
-            for (var row : expired) {
-                outbox.add(Topics.RESERVATIONS, product.eventKey(), "ReservationReleased", 1,
-                        new Released(row.storeId(), row.productId(), row.id(), null, row.qty(), "expired"));
-            }
+            events.stockChanged(product, stock.putBackHeld(product, units), "expired");
+            expired.forEach(row -> events.released(product, row.id(), null, row.qty(), "expired"));
+            countUnitsAfterCommit("expired", units);
         }
         return expired.size();
+    }
+
+    private static void countUnitsAfterCommit(String change, int units) {
+        AfterCommit.run(() -> Metrics.counter("flashsale.stock.units", "change", change).increment(units));
     }
 }

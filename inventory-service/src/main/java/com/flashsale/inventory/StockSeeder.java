@@ -1,6 +1,6 @@
 package com.flashsale.inventory;
 
-import org.springframework.jdbc.core.simple.JdbcClient;
+import com.flashsale.common.ProductKey;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -8,12 +8,14 @@ import org.springframework.transaction.annotation.Transactional;
 @Component
 class StockSeeder {
 
-    private final JdbcClient jdbc;
     private final StockTable stock;
+    private final ReservationTable reservations;
+    private final InventoryEvents events;
 
-    StockSeeder(JdbcClient jdbc, StockTable stock) {
-        this.jdbc = jdbc;
+    StockSeeder(StockTable stock, ReservationTable reservations, InventoryEvents events) {
         this.stock = stock;
+        this.reservations = reservations;
+        this.events = events;
     }
 
     @Transactional
@@ -21,13 +23,7 @@ class StockSeeder {
         var counts = stock.reset(product, units);
         // The reset already dropped the held units. Ending these stops a later confirm, release or expiry
         // from moving units that belong to the new stock.
-        jdbc.sql("""
-                        UPDATE reservation SET status = 'RELEASED', ended_at = now()
-                        WHERE store_id = :storeId AND product_id = :productId AND status = 'HELD'
-                        """)
-                .param("storeId", product.storeId())
-                .param("productId", product.productId())
-                .update();
-        stock.announce(product, counts, "seeded");
+        reservations.releaseAll(product);
+        events.stockChanged(product, counts, "seeded");
     }
 }

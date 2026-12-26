@@ -1,5 +1,6 @@
 package com.flashsale.inventory;
 
+import com.flashsale.common.ProductKey;
 import com.flashsale.common.UserTokens;
 import com.flashsale.common.ValidId;
 import jakarta.validation.Valid;

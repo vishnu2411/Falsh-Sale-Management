@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.catchThrowableOfType;
 import static org.awaitility.Awaitility.await;
 
 import com.flashsale.common.BusyException;
+import com.flashsale.common.ProductKey;
 import com.flashsale.common.RedisGuard;
 import com.flashsale.common.UserTokens;
 import com.flashsale.inventory.Reservations.Request;
@@ -111,7 +112,8 @@ class SpikeProtectionTest {
         jdbc.sql("UPDATE stock SET available = 0, held = 100 WHERE product_id = ?").param(product.productId()).update();
 
         // Units returned through this copy of the service are on sale at once.
-        jdbc.sql("UPDATE reservation SET expires_at = now() - interval '1 second' WHERE id = ?").param(held.id()).update();
+        jdbc.sql("UPDATE reservation SET expires_at = now() - interval '1 second' WHERE id = ?")
+                .param(held.id()).update();
         await().atMost(Duration.ofSeconds(5)).until(() -> !soldOut.test(product));
         assertThat(reserve("b", 100).status()).isEqualTo(201);
         assertThat(soldOut.test(product)).isTrue();

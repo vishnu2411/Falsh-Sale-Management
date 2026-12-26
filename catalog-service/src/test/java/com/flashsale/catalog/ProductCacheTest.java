@@ -50,7 +50,8 @@ class ProductCacheTest {
     void setStock(int stock) {
         jdbc.sql("""
                 INSERT INTO product_view VALUES (?, 'p', ?, 1, now())
-                ON CONFLICT (store_id, product_id) DO UPDATE SET stock = excluded.stock""").params(store, stock).update();
+                ON CONFLICT (store_id, product_id) DO UPDATE SET stock = excluded.stock""")
+                .params(store, stock).update();
     }
 
     /** The stock shown and where it came from, such as "7 hit". */
@@ -58,7 +59,8 @@ class ProductCacheTest {
         var response = new ApiClient(port).get("/api/stores/" + store + "/products");
         assertThat(response.status()).isEqualTo(200);
         assertThat(response.raw().headers().firstValue("Content-Type")).contains("application/json");
-        return response.body().at("/products/0/stock").asInt() + " " + response.raw().headers().firstValue("X-Cache").orElseThrow();
+        return response.body().at("/products/0/stock").asInt() + " "
+                + response.raw().headers().firstValue("X-Cache").orElseThrow();
     }
 
     void fill(int stock) {

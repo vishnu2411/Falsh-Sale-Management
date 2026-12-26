@@ -3,6 +3,7 @@ package com.flashsale.inventory;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
+import com.flashsale.common.ProductKey;
 import com.flashsale.common.UserTokens;
 import com.flashsale.test.PostgresContainer;
 import java.net.URI;

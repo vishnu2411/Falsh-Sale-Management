@@ -13,7 +13,6 @@ import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.core.Ordered;
-import org.springframework.http.HttpStatus;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -21,7 +20,6 @@ import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
-import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -62,13 +60,7 @@ public class CommonAutoConfiguration {
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http, AuthProperties properties, JsonMapper json)
             throws Exception {
-        AuthenticationEntryPoint unauthorized = (request, response, failure) -> {
-            response.setStatus(HttpStatus.UNAUTHORIZED.value());
-            response.setContentType("application/json");
-            response.setHeader("WWW-Authenticate", "Bearer");
-            json.writeValue(response.getOutputStream(),
-                    ApiError.of("unauthorized", "Send a valid user token as 'Authorization: Bearer <token>'"));
-        };
+        var unauthorized = new Unauthorized(json, "Send a valid user token as 'Authorization: Bearer <token>'");
         return http
                 // Callers send a token on every request and there are no cookies, so CSRF does not apply.
                 .csrf(AbstractHttpConfigurer::disable)

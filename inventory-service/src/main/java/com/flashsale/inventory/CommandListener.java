@@ -2,7 +2,8 @@ package com.flashsale.inventory;
 
 import com.flashsale.common.CorrelationId;
 import com.flashsale.common.EventReader;
-import com.flashsale.common.Outbox;
+import com.flashsale.common.EventTypes;
+import com.flashsale.common.ProductKey;
 import com.flashsale.common.Topics;
 import com.flashsale.inventory.Reservations.Outcome;
 import java.util.UUID;
@@ -22,7 +23,8 @@ class CommandListener {
 
     private static final Logger log = LoggerFactory.getLogger(CommandListener.class);
 
-    private record Command(String storeId, String productId, UUID reservationId, String orderId, int qty, String reason) {
+    private record Command(String storeId, String productId, UUID reservationId, String orderId, int qty,
+                           String reason) {
         Command {
             if (storeId == null || productId == null || reservationId == null || orderId == null) {
                 throw new IllegalArgumentException("store_id, product_id, reservation_id and order_id are required");
@@ -32,12 +34,12 @@ class CommandListener {
 
     private final EventReader events;
     private final Reservations reservations;
-    private final Outbox outbox;
+    private final InventoryEvents inventoryEvents;
 
-    CommandListener(EventReader events, Reservations reservations, Outbox outbox) {
+    CommandListener(EventReader events, Reservations reservations, InventoryEvents inventoryEvents) {
         this.events = events;
         this.reservations = reservations;
-        this.outbox = outbox;
+        this.inventoryEvents = inventoryEvents;
     }
 
     /** One transaction, so the stock change and the answer to checkout are saved together. */
@@ -47,8 +49,8 @@ class CommandListener {
         var event = events.read(message);
         try (var ignored = CorrelationId.use(event.correlationId())) {
             switch (event.type()) {
-                case "ConfirmReservation" -> confirm(events.data(event, 1, Command.class));
-                case "ReleaseReservation" -> {
+                case EventTypes.CONFIRM_RESERVATION -> confirm(events.data(event, 1, Command.class));
+                case EventTypes.RELEASE_RESERVATION -> {
                     var command = events.data(event, 1, Command.class);
                     // Nothing to answer if it was refused: the units are back on sale either way.
                     reservations.release(command.reservationId(), command.orderId(), command.reason());
@@ -62,15 +64,13 @@ class CommandListener {
         if (reservations.confirm(command.reservationId(), command.orderId()) != Outcome.REJECTED) {
             return;
         }
-        var reason = switch (reservations.status(command.reservationId()).orElse("")) {
-            case "EXPIRED" -> "expired";
-            case "" -> "not_found";
+        var reason = switch (reservations.status(command.reservationId()).orElse(null)) {
+            case null -> "not_found";
+            case EXPIRED -> "expired";
             default -> "released";
         };
         log.warn("Could not confirm reservation {} of a paid order: {}", command.reservationId(), reason);
-        var refused = new Command(command.storeId(), command.productId(), command.reservationId(), command.orderId(),
-                command.qty(), reason);
-        outbox.add(Topics.RESERVATIONS, new ProductKey(command.storeId(), command.productId()).eventKey(),
-                "ReservationConfirmRejected", 1, refused);
+        inventoryEvents.confirmRejected(new ProductKey(command.storeId(), command.productId()), command.reservationId(),
+                command.orderId(), command.qty(), reason);
     }
 }

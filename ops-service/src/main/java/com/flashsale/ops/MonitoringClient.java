@@ -14,6 +14,7 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Component;
 import tools.jackson.core.JacksonException;
@@ -29,6 +30,27 @@ class MonitoringClient {
 
     /** One line of a graph. */
     record Series(Map<String, String> labels, List<Point> points) {
+
+        String label(String name, String otherwise) {
+            return labels.getOrDefault(name, otherwise);
+        }
+
+        /** The service that Prometheus read this from, without the port. */
+        String instance() {
+            return label("instance", "?").replaceAll(":\\d+$", "");
+        }
+
+        /** What an alert is about. */
+        String alertSubject() {
+            return label("instance", label("service", ""));
+        }
+
+        /** Empty if there is no point within the period. */
+        Optional<Point> highest(Period period) {
+            return points.stream()
+                    .filter(point -> !point.at().isBefore(period.from()) && point.at().isBefore(period.to()))
+                    .max(Comparator.comparingDouble(Point::value));
+        }
     }
 
     /** @param fields the parsed line, or an empty object if the program does not write JSON */
@@ -46,6 +68,11 @@ class MonitoringClient {
         String correlationId() {
             return fields.path("correlation_id").asString("");
         }
+
+        /** The message of the exception, or null if there was none. */
+        String error() {
+            return fields.path("error").path("message").asString(null);
+        }
     }
 
     private final OpsProperties properties;
@@ -58,13 +85,15 @@ class MonitoringClient {
         this.json = json;
     }
 
-    List<Series> range(String promql, Instant from, Instant to, Duration step) {
+    List<Series> range(String promql, Period period, Duration step) {
         return series(get(properties.prometheusUrl() + "/api/v1/query_range", Map.of("query", promql,
-                "start", from.toString(), "end", to.toString(), "step", step.toSeconds() + "s")), "values");
+                "start", period.from().toString(), "end", period.to().toString(),
+                "step", step.toSeconds() + "s")), "values");
     }
 
     List<Series> at(String promql, Instant time) {
-        return series(get(properties.prometheusUrl() + "/api/v1/query", Map.of("query", promql, "time", time.toString())),
+        return series(get(properties.prometheusUrl() + "/api/v1/query",
+                Map.of("query", promql, "time", time.toString())),
                 "value");
     }
 
@@ -72,7 +101,8 @@ class MonitoringClient {
         var all = new ArrayList<Series>();
         for (var result : answer.path("data").path("result")) {
             var labels = new LinkedHashMap<String, String>();
-            result.path("metric").properties().forEach(label -> labels.put(label.getKey(), label.getValue().asString()));
+            result.path("metric").properties()
+                    .forEach(label -> labels.put(label.getKey(), label.getValue().asString()));
             var points = new ArrayList<Point>();
             if (field.equals("value")) {
                 add(points, result.path(field));
@@ -95,15 +125,17 @@ class MonitoringClient {
     }
 
     /** The oldest lines first. */
-    List<Line> logs(String logql, Instant from, Instant to, int limit) {
+    List<Line> logs(String logql, Period period, int limit) {
         var answer = get(properties.lokiUrl() + "/loki/api/v1/query_range", Map.of("query", logql,
-                "start", nanos(from), "end", nanos(to), "limit", String.valueOf(limit), "direction", "forward"));
+                "start", nanos(period.from()), "end", nanos(period.to()),
+                "limit", String.valueOf(limit), "direction", "forward"));
         var lines = new ArrayList<Line>();
         for (var stream : answer.path("data").path("result")) {
             var service = stream.path("stream").path("service").asString("");
             for (var value : stream.path("values")) {
+                var at = Instant.ofEpochSecond(0, Long.parseLong(value.path(0).asString()));
                 var text = value.path(1).asString().strip();
-                lines.add(new Line(Instant.ofEpochSecond(0, Long.parseLong(value.path(0).asString())), service, text, parse(text)));
+                lines.add(new Line(at, service, text, parse(text)));
             }
         }
         lines.sort(Comparator.comparing(Line::at));
@@ -129,9 +161,9 @@ class MonitoringClient {
         var query = parameters.entrySet().stream()
                 .map(it -> it.getKey() + "=" + URLEncoder.encode(it.getValue(), StandardCharsets.UTF_8))
                 .collect(Collectors.joining("&"));
+        var request = HttpRequest.newBuilder(URI.create(url + "?" + query)).timeout(Duration.ofSeconds(15)).build();
         try {
-            var response = http.send(HttpRequest.newBuilder(URI.create(url + "?" + query)).timeout(Duration.ofSeconds(15)).build(),
-                    HttpResponse.BodyHandlers.ofString());
+            var response = http.send(request, HttpResponse.BodyHandlers.ofString());
             if (response.statusCode() != 200) {
                 throw new IllegalArgumentException("The query was refused: " + response.body().strip());
             }

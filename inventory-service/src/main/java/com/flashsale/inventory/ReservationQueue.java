@@ -1,6 +1,7 @@
 package com.flashsale.inventory;
 
 import com.flashsale.common.BusyException;
+import com.flashsale.common.ProductKey;
 import com.flashsale.inventory.Reservations.Held;
 import com.flashsale.inventory.Reservations.Request;
 import io.micrometer.core.instrument.MeterRegistry;

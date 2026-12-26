@@ -3,6 +3,7 @@ package com.flashsale.inventory;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
+import com.flashsale.common.ProductKey;
 import com.flashsale.common.Topics;
 import com.flashsale.inventory.Reservations.Outcome;
 import com.flashsale.inventory.Reservations.Request;
@@ -146,10 +147,13 @@ class OutboxRelayTest {
 
     void command(String type, ProductKey product, Object reservation, String order, String more) {
         var event = """
-                {"event_id":"%s","type":"%s","schema_version":1,"occurred_at":"2026-12-24T14:30:00Z","correlation_id":"c",
-                 "key":"%s","data":{"store_id":"%s","product_id":"%s","reservation_id":"%s","order_id":"%s","qty":1%s}}"""
-                .formatted(UUID.randomUUID(), type, product.eventKey(), product.storeId(), product.productId(), reservation, order, more);
-        assertThat(Contracts.problems(type.equals("ConfirmReservation") ? "confirm-reservation" : "release-reservation", event)).isEmpty();
+                {"event_id":"%s","type":"%s","schema_version":1,"occurred_at":"2026-12-24T14:30:00Z",
+                 "correlation_id":"c","key":"%s","data":{"store_id":"%s","product_id":"%s",
+                 "reservation_id":"%s","order_id":"%s","qty":1%s}}"""
+                .formatted(UUID.randomUUID(), type, product.eventKey(), product.storeId(), product.productId(),
+                        reservation, order, more);
+        var schema = type.equals("ConfirmReservation") ? "confirm-reservation" : "release-reservation";
+        assertThat(Contracts.problems(schema, event)).isEmpty();
         template.send(Topics.COMMANDS, product.eventKey(), event);
     }
 
@@ -168,11 +172,14 @@ class OutboxRelayTest {
         command("ConfirmReservation", product, UUID.randomUUID(), "o2", "");
 
         await().atMost(SOON).untilAsserted(() -> assertThat(KafkaTestContainer.read(kafka, Topics.RESERVATIONS).stream()
-                .filter(message -> product.eventKey().equals(message.key())).map(ConsumerRecord::value).map(json::readTree)
+                .filter(message -> product.eventKey().equals(message.key())).map(ConsumerRecord::value)
+                .map(json::readTree)
                 .map(event -> {
                     var type = event.get("type").asString();
-                    assertThat(Contracts.problems(type.replaceAll("(?<=.)([A-Z])", "-$1").toLowerCase(), event.toString())).isEmpty();
-                    return type + " " + event.at("/data/order_id").asString() + " " + event.at("/data/reason").asString();
+                    var schema = type.replaceAll("(?<=.)([A-Z])", "-$1").toLowerCase();
+                    assertThat(Contracts.problems(schema, event.toString())).isEmpty();
+                    return type + " " + event.at("/data/order_id").asString() + " "
+                            + event.at("/data/reason").asString();
                 })).containsExactly("ReservationConfirmed o0 ", "ReservationReleased o1 payment_failed",
                         "ReservationConfirmRejected o1 released", "ReservationConfirmRejected o2 not_found"));
         assertThat(jdbc.sql("SELECT available || '/' || held || '/' || sold FROM stock WHERE store_id = 'commands'")

@@ -40,7 +40,8 @@ class CheckoutRateLimitTest {
 
         for (int i = 0; i < 10; i++) {
             assertThat(api.get("/api/orders/none", "Authorization", auth).status()).isEqualTo(404);
-            assertThat(api.post("/api/payments/webhook", "{}", "Authorization", auth, "X-Signature", "x").status()).isEqualTo(401);
+            assertThat(api.post("/api/payments/webhook", "{}", "Authorization", auth, "X-Signature", "x").status())
+                    .isEqualTo(401);
         }
     }
 }

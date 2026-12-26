@@ -41,7 +41,10 @@ class EvalSetupTest {
     }
 
     Stock stock(String store, String product) {
-        return jdbc.sql("SELECT initial, available, held, sold, version FROM stock WHERE store_id = ? AND product_id = ?")
+        return jdbc.sql("""
+                        SELECT initial, available, held, sold, version FROM stock
+                        WHERE store_id = ? AND product_id = ?
+                        """)
                 .params(store, product).query(Stock.class).single();
     }
 

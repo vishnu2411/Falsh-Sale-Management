@@ -2,7 +2,6 @@ package com.flashsale.checkout;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.flashsale.checkout.Orders.Status;
 import com.flashsale.common.UserTokens;
 import com.flashsale.test.ApiClient;
 import com.flashsale.test.Contracts;
@@ -104,7 +103,10 @@ class CheckoutApiTest {
 
     /** The types of the events saved for an order, in order, after checking each against its schema. */
     List<String> events(UUID order) {
-        return jdbc.sql("SELECT payload->>'type' AS type, payload::text AS event FROM outbox WHERE payload->'data'->>'order_id' = ? ORDER BY id")
+        return jdbc.sql("""
+                        SELECT payload->>'type' AS type, payload::text AS event FROM outbox
+                        WHERE payload->'data'->>'order_id' = ? ORDER BY id
+                        """)
                 .param(order.toString())
                 .query((row, n) -> {
                     var type = row.getString("type");
@@ -140,7 +142,8 @@ class CheckoutApiTest {
 
             // Half use one key, as a retrying client does. The rest each use their own.
             var responses = atOnce(IntStream.range(0, 60).<Callable<ApiClient.Response>>mapToObj(n ->
-                    () -> checkout("u1", n % 2 == 0 ? "same-" + reservation : "key-" + n + reservation, reservation)).toList());
+                    () -> checkout("u1", n % 2 == 0 ? "same-" + reservation : "key-" + n + reservation,
+                            reservation)).toList());
 
             assertThat(responses).allMatch(r -> r.status() == 201);
             var ids = responses.stream().map(r -> r.body().path("id").asString()).distinct().toList();
@@ -204,7 +207,8 @@ class CheckoutApiTest {
 
         assertThat(api.post("/api/checkout", body, "Idempotency-Key", "k").status()).isEqualTo(401);
         assertThat(api.post("/api/checkout", body, "Authorization", bearer).status()).isEqualTo(400);
-        assertThat(api.post("/api/checkout", "{}", "Authorization", bearer, "Idempotency-Key", "k").status()).isEqualTo(400);
+        assertThat(api.post("/api/checkout", "{}", "Authorization", bearer, "Idempotency-Key", "k").status())
+                .isEqualTo(400);
     }
 
     @Test
@@ -213,7 +217,8 @@ class CheckoutApiTest {
 
         assertThat(status(order)).isEqualTo("PENDING_PAYMENT");
         assertThat(api.get("/api/orders/" + order).status()).isEqualTo(401);
-        assertThat(api.get("/api/orders/" + order, "Authorization", "Bearer " + tokens.issue("u2")).status()).isEqualTo(404);
+        assertThat(api.get("/api/orders/" + order, "Authorization", "Bearer " + tokens.issue("u2")).status())
+                .isEqualTo(404);
         assertThat(api.get("/api/orders/o1", "Authorization", "Bearer " + tokens.issue("u1")).status()).isEqualTo(404);
     }
 
@@ -239,7 +244,8 @@ class CheckoutApiTest {
     void aRepeatedPaymentConfirmsOnce() throws Exception {
         var order = order();
 
-        assertThat(atOnce(Collections.<Callable<Integer>>nCopies(30, () -> payment(order, "succeeded")))).containsOnly(200);
+        assertThat(atOnce(Collections.<Callable<Integer>>nCopies(30, () -> payment(order, "succeeded"))))
+                .containsOnly(200);
         assertThat(status(order)).isEqualTo("PAID");
         atOnce(Collections.<Callable<Boolean>>nCopies(10, () -> {
             orders.stockSold(order);
@@ -322,13 +328,16 @@ class CheckoutApiTest {
         var order = order();
         // As if the service stopped after saving the order and before calling the provider.
         jdbc.sql("DELETE FROM mock_payment WHERE order_id = ?").param(order).update();
-        jdbc.sql("UPDATE orders SET payment_requested_at = NULL, created_at = now() - interval '10 seconds' WHERE id = ?")
+        jdbc.sql("""
+                        UPDATE orders SET payment_requested_at = NULL, created_at = now() - interval '10 seconds'
+                        WHERE id = ?
+                        """)
                 .param(order).update();
 
         checkout.finishOpenWork();
 
         assertThat(jdbc.sql("SELECT count(*) FROM mock_payment WHERE order_id = ?").param(order)
                 .query(Integer.class).single()).isEqualTo(1);
-        assertThat(orders.find(order, "u1").orElseThrow().status()).isEqualTo(Status.PENDING_PAYMENT);
+        assertThat(orders.find(order, "u1").orElseThrow().status()).isEqualTo(OrderStatus.PENDING_PAYMENT);
     }
 }

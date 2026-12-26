@@ -21,6 +21,7 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
 class ApiErrorHandler extends ResponseEntityExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(ApiErrorHandler.class);
+    private static final String INVALID_REQUEST = "invalid_request";
 
     @ExceptionHandler
     ResponseEntity<ApiError> handle(ApiException e) {
@@ -48,7 +49,8 @@ class ApiErrorHandler extends ResponseEntityExceptionHandler {
         }
         log.error("Unexpected failure", e);
         return ResponseEntity.internalServerError()
-                .body(ApiError.of("internal_error", "Something went wrong. Quote the correlation ID when reporting it"));
+                .body(ApiError.of("internal_error",
+                        "Something went wrong. Quote the correlation ID when reporting it"));
     }
 
     @Override
@@ -58,7 +60,7 @@ class ApiErrorHandler extends ResponseEntityExceptionHandler {
                 .map(field -> snakeCase(field.getField()) + " " + field.getDefaultMessage())
                 .sorted()
                 .collect(Collectors.joining("; "));
-        return ResponseEntity.badRequest().body(ApiError.of("invalid_request", problems));
+        return badRequest(problems);
     }
 
     @Override
@@ -68,14 +70,13 @@ class ApiErrorHandler extends ResponseEntityExceptionHandler {
                 .flatMap(result -> result.getResolvableErrors().stream()
                         .map(error -> result.getMethodParameter().getParameterName() + " " + error.getDefaultMessage()))
                 .collect(Collectors.joining("; "));
-        return ResponseEntity.badRequest().body(ApiError.of("invalid_request", problems));
+        return badRequest(problems);
     }
 
     @Override
     protected ResponseEntity<Object> handleHttpMessageNotReadable(HttpMessageNotReadableException e,
             HttpHeaders headers, HttpStatusCode status, WebRequest request) {
-        return ResponseEntity.badRequest()
-                .body(ApiError.of("invalid_request", "The body is missing, is not valid JSON or has a field of the wrong type"));
+        return badRequest("The body is missing, is not valid JSON or has a field of the wrong type");
     }
 
     @Override
@@ -85,10 +86,14 @@ class ApiErrorHandler extends ResponseEntityExceptionHandler {
             log.error("Request failed", e);
         }
         var known = HttpStatus.resolve(status.value());
-        var code = status.value() == 400 ? "invalid_request"
+        var code = known == HttpStatus.BAD_REQUEST ? INVALID_REQUEST
                 : known != null ? known.name().toLowerCase() : "error";
         var message = known != null ? known.getReasonPhrase() : "Request failed";
         return ResponseEntity.status(status).headers(headers).body(ApiError.of(code, message));
+    }
+
+    private static ResponseEntity<Object> badRequest(String message) {
+        return ResponseEntity.badRequest().body(ApiError.of(INVALID_REQUEST, message));
     }
 
     private static String snakeCase(String name) {

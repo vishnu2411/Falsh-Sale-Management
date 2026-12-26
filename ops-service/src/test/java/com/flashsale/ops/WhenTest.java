@@ -34,6 +34,7 @@ class WhenTest {
     @ParameterizedTest
     @CsvSource({"yesterday", "25:00", "''"})
     void saysWhatItCannotRead(String text) {
-        assertThatThrownBy(() -> when.parse(text)).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("20:03");
+        assertThatThrownBy(() -> when.parse(text)).isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("20:03");
     }
 }
