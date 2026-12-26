@@ -13,6 +13,7 @@ import os
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
@@ -160,6 +161,17 @@ def check_restock(smoke):
                 smoke.call("GET", "/api/restock-suggestions?limit=0"), 400, *ERROR)
 
 
+def check_incident_report(smoke):
+    def ask(question):
+        return smoke.call("GET", "/api/incident-report?question=" + urllib.parse.quote(question))
+
+    smoke.check("anyone can ask what went wrong", ask("Why did checkout errors spike 10 minutes ago?"), 200,
+                "from", "requests", "likely_causes", "buyers_saw")
+    smoke.check("an unclear time is refused", ask("yesterday"), 400, *ERROR)
+    with urllib.request.urlopen(smoke.base + "/what-went-wrong", timeout=20) as page:
+        smoke.report(page.status == 200 and b"<h1>What went wrong?</h1>" in page.read(), "the page for that opens")
+
+
 def check_ai_tools(smoke, auth, ops_token):
     question = {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "system_health", "arguments": {}}}
     smoke.check("AI tools need their token", smoke.call("POST", "/mcp", question, auth), 401, *ERROR)
@@ -208,6 +220,7 @@ def main():
     check_orders(smoke, order, auth, other_auth)
     check_webhook(smoke, order, os.environ.get("PAYMENT_WEBHOOK_SECRET"))
     check_restock(smoke)
+    check_incident_report(smoke)
     check_ai_tools(smoke, auth, os.environ.get("OPS_TOKEN"))
     check_edge(smoke, order, auth)
     check_rate_limit(smoke, auth, other_auth)

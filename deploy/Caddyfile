@@ -24,9 +24,10 @@ http://:9180 {
 	}
 
 	# Each route needs its own handle block. Caddy would otherwise run the final 404 first.
-	@home path /
-	handle @home {
+	@pages path / /what-went-wrong /site.css
+	handle @pages {
 		root * /srv
+		try_files {path} {path}.html
 		file_server
 	}
 
@@ -52,7 +53,7 @@ http://:9180 {
 	}
 
 	# The tools at /mcp ask for OPS_TOKEN.
-	@ops path /api/restock-suggestions /mcp
+	@ops path /api/restock-suggestions /api/incident-report /mcp
 	handle @ops {
 		reverse_proxy ops:8080 {
 			import reuse_connections

@@ -91,4 +91,4 @@ RATE=1500 BUYERS=40 scripts/load-test.sh       # the sale, with the dashboard op
 scripts/chaos-test.sh notifications inventory  # kill two parts in the middle of a sale
 ```
 
-Then ask the AI helper what happened, and open `/api/restock-suggestions`. [Phase 7](phases/phase-7-ai-helper-and-restock.md#how-to-check-it) shows how to connect it.
+Then ask what happened, on the page `/what-went-wrong` or through the AI helper, and open `/api/restock-suggestions`. [Phase 7](phases/phase-7-ai-helper-and-restock.md#how-to-check-it) shows how to connect it.

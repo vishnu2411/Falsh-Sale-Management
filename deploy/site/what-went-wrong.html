@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What went wrong? Flash Sale Management</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/site.css">
+</head>
+<body>
+<main>
+  <p><a href="/">Flash Sale Management</a></p>
+  <h1>What went wrong?</h1>
+  <p>Ask about a time. The answer comes from the live metrics, logs and alerts, compared with the minutes before.</p>
+  <form id="ask">
+    <label for="question">Your question</label>
+    <input id="question" name="question" maxlength="200" autocomplete="off" placeholder="Why did checkout errors spike at 20:03?">
+    <button>Ask</button>
+  </form>
+  <p class="soft">Write times as 20:03, "15 minutes ago", "20:00 to 20:10" or 2026-12-25 20:03. Without a time you get
+    the last 10 minutes. Logs are kept for 3 days.</p>
+
+  <div id="answer" aria-live="polite"></div>
+
+  <h2>How it answers</h2>
+  <p>Fixed rules find the causes, not an AI model, so the same question always gets the same numbers. The rules read
+    only the time from your question and then check the whole system. An AI app such as Claude can use the same report,
+    and can also follow single orders and search the logs, through a protected
+    <a href="https://github.com/vishnu2411/Falsh-Sale-Management/blob/main/docs/phases/phase-7-ai-helper-and-restock.md">set of tools</a>.</p>
+</main>
+<script>
+  const form = document.getElementById("ask");
+  const answer = document.getElementById("answer");
+
+  // Everything goes in as text, never as HTML: evidence may quote what a stranger sent.
+  function add(parent, tag, text) {
+    const element = document.createElement(tag);
+    if (text !== undefined) element.textContent = text;
+    parent.append(element);
+    return element;
+  }
+
+  function table(title, columns, rows) {
+    if (!rows.length) return;
+    add(answer, "h2", title);
+    const box = add(answer, "div");
+    box.className = "table";
+    const body = add(box, "table");
+    const head = add(body, "tr");
+    columns.forEach(([name]) => add(head, "th", name));
+    rows.forEach(row => {
+      const line = add(body, "tr");
+      columns.forEach(([, value]) => add(line, "td", value(row) ?? "none"));
+    });
+  }
+
+  const clock = time => time ? time.slice(11, 19) : "";
+
+  function show(report) {
+    answer.replaceChildren();
+    const failed = report.buyers_saw.reduce((sum, error) => sum + error.count, 0);
+    add(answer, "h2", "Likely causes, the surest first");
+    add(answer, "p", `${report.from} to ${clock(report.to)}: ${report.requests.toLocaleString("en")} requests, `
+      + `${failed.toLocaleString("en")} failed. In the same time before: `
+      + `${report.requests_before.toLocaleString("en")} requests.`).className = "soft";
+    const causes = add(answer, "ul");
+    report.likely_causes.forEach(cause => {
+      const item = add(causes, "li");
+      add(item, "strong", cause.cause);
+      cause.evidence.forEach(line => add(item, "span", line));
+    });
+    if (!report.likely_causes.length) {
+      add(causes, "li", failed ? "Requests failed, but no rule explains it." : "Nothing went wrong that the rules know of.");
+    }
+    const errors = [["Request", row => row.endpoint], ["Status", row => row.status], ["Times", row => row.count],
+      ["Before", row => row.before], ["First", row => clock(row.first)], ["Last", row => clock(row.last)]];
+    table("Failed requests, as buyers saw them", errors, report.buyers_saw);
+    table("Errors by service", [["Service", row => row.service], ...errors], report.server_errors);
+    table("Refused on purpose, such as sold out (409) or slow down (429)",
+      [["Service", row => row.service], ...errors], report.refusals);
+    table("Slowest requests (95% were faster)", [["Service", row => row.service], ["Request", row => row.endpoint],
+      ["Seconds", row => row.worst_p95_seconds], ["At", row => clock(row.at)],
+      ["Before", row => row.before_p95_seconds]], report.slowest);
+    table("Other signs of trouble", [["Sign", row => row.name], ["Service", row => row.service],
+      ["Worst", row => row.worst], ["At", row => clock(row.at)], ["Before", row => row.before]], report.signals);
+    table("Alerts", [["Alert", row => row.name], ["About", row => row.about], ["From", row => clock(row.from)],
+      ["To", row => clock(row.to)]], report.alerts);
+    if (report.notes.length) {
+      add(answer, "h2", "Good to know");
+      const notes = add(answer, "ul");
+      report.notes.forEach(note => add(notes, "li", note));
+    }
+  }
+
+  async function ask(question) {
+    const button = form.querySelector("button");
+    button.disabled = true;
+    answer.replaceChildren();
+    add(answer, "p", "Reading the metrics and logs…");
+    try {
+      const response = await fetch("/api/incident-report?question=" + encodeURIComponent(question));
+      const body = await response.json();
+      if (!response.ok) throw new Error(body.message);
+      show(body);
+    } catch (problem) {
+      answer.replaceChildren();
+      add(answer, "p", "No answer: " + problem.message);
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  form.addEventListener("submit", event => {
+    event.preventDefault();
+    const question = form.question.value;
+    // A question can be shared as a link.
+    history.replaceState(null, "", "?question=" + encodeURIComponent(question));
+    ask(question);
+  });
+
+  const asked = new URLSearchParams(location.search).get("question");
+  if (asked !== null) {
+    form.question.value = asked;
+    ask(asked);
+  }
+</script>
+</body>
+</html>

@@ -21,6 +21,7 @@ class When {
             + "'2026-12-25 20:03' or '2026-12-25T20:03:00+05:30'";
     private static final Duration LONGEST = Duration.ofHours(6);
     private static final Pattern AGO = Pattern.compile("(\\d{1,4}) ?(m|h)[a-z]* ago");
+    private static final Pattern CLOCK = Pattern.compile("([01]\\d|2[0-3]):[0-5]\\d(:[0-5]\\d)?");
     private static final DateTimeFormatter SHOWN = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss xxx");
 
     private final ZoneId zone;
@@ -63,9 +64,13 @@ class When {
      * @param length how long the period is if no end is given, or null to end now
      */
     Period period(String from, String to, Duration length) {
-        var now = now();
         var start = parse(from);
-        var end = end(start, to, length);
+        return period(start, end(start, to, length));
+    }
+
+    /** Ends now at the latest. */
+    Period period(Instant start, Instant end) {
+        var now = now();
         var period = new Period(start, end.isAfter(now) ? now : end);
         if (!start.isBefore(period.to())) {
             throw new IllegalArgumentException("The period from %s to %s is empty. It is now %s"
@@ -79,9 +84,16 @@ class When {
 
     private Instant end(Instant start, String to, Duration length) {
         if (to != null) {
-            return parse(to);
+            var time = to.strip();
+            return CLOCK.matcher(time).matches() ? nextAfter(start, LocalTime.parse(time)) : parse(time);
         }
         return length != null ? start.plus(length) : now();
+    }
+
+    /** Seen from the start, not from now. An end that is still to come would otherwise be taken for yesterday's. */
+    private Instant nextAfter(Instant start, LocalTime time) {
+        var sameDay = start.atZone(zone).with(time);
+        return (sameDay.toInstant().isAfter(start) ? sameDay : sameDay.plusDays(1)).toInstant();
     }
 
     String show(Instant time) {

@@ -26,7 +26,7 @@ python3 scripts/smoke.py http://localhost    # calls every endpoint
 
 The dashboard is at `/grafana` for the user `admin`, with `GRAFANA_PASSWORD` from `.env`. `scripts/load-test.sh` plays the whole 8 PM sale and checks that nothing was oversold. `scripts/chaos-test.sh` kills each part during a sale and checks that nothing was lost.
 
-`/api/restock-suggestions` says what to restock first. To let Claude look into the running system, see [Phase 7](docs/phases/phase-7-ai-helper-and-restock.md#how-to-check-it).
+`/api/restock-suggestions` says what to restock first. `/what-went-wrong` explains what failed at a given time. To let Claude look into the running system, see [Phase 7](docs/phases/phase-7-ai-helper-and-restock.md#how-to-check-it).
 
 To install it on an Ubuntu server, see [scripts/deploy.sh](scripts/deploy.sh).
 

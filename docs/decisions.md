@@ -278,3 +278,9 @@ Performance statements here are expectations unless they link to a measurement.
 **Instead of:** Relying on reviews, or a formatter that rewrites every file.
 **Why:** `mvn verify` refuses long lines, unused imports, unclear names and methods that are too long or have too many branches. The rules are few and in `checkstyle.xml`.
 **We give up:** A few seconds for each build. Checkstyle does not judge the design.
+
+## 41. The findings of the AI helper are public, the logs are not
+
+**Instead of:** Only the tools behind `OPS_TOKEN`, or a chat page with a model behind it.
+**Why:** People without an AI app or our token could not try the helper at all. The page `/what-went-wrong` shows the same report, worked out by the same rules. It leaves out log lines, IDs and network addresses. At most two reports are made at once, so visitors cannot slow down the sale.
+**We give up:** Privacy about our failures, and real conversation: the page understands only the time in a question.
