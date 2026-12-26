@@ -26,6 +26,7 @@ behind() {
 healthy() { [ "$(docker inspect "$(docker compose ps -aq "$1")" --format '{{.State.Health.Status}}')" = healthy ]; }
 
 site=$(grep '^SITE_ADDRESS=' .env | cut -d= -f2-)
+site=${site%%,*}
 edge=$(docker compose ps -q edge)
 network=$(docker inspect "$edge" --format '{{range $name, $_ := .NetworkSettings.Networks}}{{$name}}{{end}}')
 address=$(docker inspect "$edge" --format '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}')

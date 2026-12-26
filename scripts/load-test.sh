@@ -10,6 +10,7 @@ cd "$(dirname "$0")/.."
 
 # From inside Docker's network straight to the edge, with the site's real name so that its certificate is valid.
 site=$(grep '^SITE_ADDRESS=' .env | cut -d= -f2-)
+site=${site%%,*}
 edge=$(docker compose ps -q edge)
 network=$(docker inspect "$edge" --format '{{range $name, $_ := .NetworkSettings.Networks}}{{$name}}{{end}}')
 address=$(docker inspect "$edge" --format '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}')
