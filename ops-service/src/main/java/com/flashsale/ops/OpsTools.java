@@ -119,7 +119,7 @@ class OpsTools {
                     flashsale_outbox_waiting, flashsale_outbox_oldest_seconds, \
                     flashsale_catalog_delay_seconds_bucket, flashsale_redis_working, flashsale_waiting_rooms_open, \
                     hikaricp_connections_pending, system_cpu_usage, \
-                    caddy_http_request_duration_seconds_count {handler="request_body", code} for what buyers see, \
+                    caddy_http_request_duration_seconds_count {handler="subroute", code} for what buyers see, \
                     up, ALERTS. The service label is catalog-service, inventory-service, checkout-service, \
                     notification-worker or ops-service.""",
             annotations = @McpAnnotations(readOnlyHint = true, destructiveHint = false, openWorldHint = false))
