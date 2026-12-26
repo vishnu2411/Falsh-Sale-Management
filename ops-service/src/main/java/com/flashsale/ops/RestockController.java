@@ -19,9 +19,10 @@ class RestockController {
     }
 
     @GetMapping("/api/restock-suggestions")
-    Suggestions suggestions(@RequestParam(name = "store_id", required = false) @Pattern(regexp = ValidId.PATTERN) String storeId,
-                            @RequestParam(name = "cover_minutes", defaultValue = "60") @Min(1) @Max(1440) int coverMinutes,
-                            @RequestParam(defaultValue = "50") @Min(1) @Max(500) int limit) {
+    Suggestions suggestions(
+            @RequestParam(name = "store_id", required = false) @Pattern(regexp = ValidId.PATTERN) String storeId,
+            @RequestParam(name = "cover_minutes", defaultValue = "60") @Min(1) @Max(1440) int coverMinutes,
+            @RequestParam(defaultValue = "50") @Min(1) @Max(500) int limit) {
         return restock.suggest(storeId, coverMinutes, limit);
     }
 }

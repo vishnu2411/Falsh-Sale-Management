@@ -13,12 +13,13 @@ import java.time.temporal.ChronoUnit;
 import java.util.regex.Pattern;
 import org.springframework.stereotype.Component;
 
-/** Understands times the way people write them in a question. */
+/** Understands times and periods the way people write them in a question. */
 @Component
 class When {
 
     static final String FORMATS = "Such as '20:03' (the last time the clock showed that), '15m ago', "
             + "'2026-12-25 20:03' or '2026-12-25T20:03:00+05:30'";
+    private static final Duration LONGEST = Duration.ofHours(6);
     private static final Pattern AGO = Pattern.compile("(\\d{1,4}) ?(m|h)[a-z]* ago");
     private static final DateTimeFormatter SHOWN = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss xxx");
 
@@ -55,6 +56,32 @@ class When {
         } catch (DateTimeException e) {
             throw new IllegalArgumentException("Cannot read the time '" + time + "'. " + FORMATS);
         }
+    }
+
+    /**
+     * @param to     the end, or null
+     * @param length how long the period is if no end is given, or null to end now
+     */
+    Period period(String from, String to, Duration length) {
+        var now = now();
+        var start = parse(from);
+        var end = end(start, to, length);
+        var period = new Period(start, end.isAfter(now) ? now : end);
+        if (!start.isBefore(period.to())) {
+            throw new IllegalArgumentException("The period from %s to %s is empty. It is now %s"
+                    .formatted(show(start), show(period.to()), show(now)));
+        }
+        if (period.length().compareTo(LONGEST) > 0) {
+            throw new IllegalArgumentException("Ask for at most " + LONGEST.toHours() + " hours at a time");
+        }
+        return period;
+    }
+
+    private Instant end(Instant start, String to, Duration length) {
+        if (to != null) {
+            return parse(to);
+        }
+        return length != null ? start.plus(length) : now();
     }
 
     String show(Instant time) {

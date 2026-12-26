@@ -51,7 +51,7 @@ If the payment is declined or never comes, the units go back on sale. If money a
 
 **A reservation that expires while it is being paid for.** The expiry job picks overdue reservations and then waits for a lock. Meanwhile a checkout extends one of them. After such a wait, PostgreSQL checks the outer condition again, but not the inner query that did the picking. So the job expired a reservation that was no longer overdue. The time is now checked in both places. A test recreates the exact order of events and fails without the fix.
 
-See [Phase 4](phases/phase-4-checkout.md) and `Reservations.java`.
+See [Phase 4](phases/phase-4-checkout.md) and `ReservationTable.java`.
 
 ## Why Kafka?
 

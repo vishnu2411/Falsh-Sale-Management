@@ -1,11 +1,12 @@
 package com.flashsale.ops;
 
-import com.flashsale.common.ApiError;
+import com.flashsale.common.Unauthorized;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
+import org.springframework.http.HttpHeaders;
 import org.springframework.security.authorization.AuthorizationDecision;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
@@ -26,13 +27,10 @@ class OpsSecurity {
                 .csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(requests -> requests.anyRequest().access((user, request) ->
-                        new AuthorizationDecision(allowed(request.getRequest().getHeader("Authorization"), properties.token()))))
-                .exceptionHandling(errors -> errors.authenticationEntryPoint((request, response, failure) -> {
-                    response.setStatus(401);
-                    response.setContentType("application/json");
-                    json.writeValue(response.getOutputStream(), ApiError.of("unauthorized",
-                            "Send the operations token as 'Authorization: Bearer <token>'"));
-                }))
+                        new AuthorizationDecision(allowed(request.getRequest().getHeader(HttpHeaders.AUTHORIZATION),
+                                properties.token()))))
+                .exceptionHandling(errors -> errors.authenticationEntryPoint(
+                        new Unauthorized(json, "Send the operations token as 'Authorization: Bearer <token>'")))
                 .build();
     }
 

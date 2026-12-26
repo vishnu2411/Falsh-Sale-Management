@@ -45,16 +45,7 @@ class InventoryClient {
                 .header("Authorization", "Bearer " + userToken)
                 .header(CorrelationId.HEADER, CorrelationId.current())
                 .POST(HttpRequest.BodyPublishers.noBody()).build();
-        HttpResponse<byte[]> response;
-        try {
-            response = http.send(request, HttpResponse.BodyHandlers.ofByteArray());
-        } catch (IOException e) {
-            log.warn("Inventory did not answer: {}", e.toString());
-            throw ApiException.unavailable("Inventory");
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw ApiException.unavailable("Inventory");
-        }
+        var response = send(request);
         return switch (response.statusCode()) {
             case 200 -> json.readValue(response.body(), Held.class);
             case 404 -> throw ApiException.notFound("Reservation");
@@ -65,5 +56,17 @@ class InventoryClient {
                 throw ApiException.unavailable("Inventory");
             }
         };
+    }
+
+    private HttpResponse<byte[]> send(HttpRequest request) {
+        try {
+            return http.send(request, HttpResponse.BodyHandlers.ofByteArray());
+        } catch (IOException e) {
+            log.warn("Inventory did not answer: {}", e.toString());
+            throw ApiException.unavailable("Inventory");
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw ApiException.unavailable("Inventory");
+        }
     }
 }

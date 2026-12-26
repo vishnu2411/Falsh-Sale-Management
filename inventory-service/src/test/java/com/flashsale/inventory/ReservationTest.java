@@ -3,6 +3,7 @@ package com.flashsale.inventory;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
+import com.flashsale.common.ProductKey;
 import com.flashsale.common.UserTokens;
 import com.flashsale.inventory.Reservations.Outcome;
 import com.flashsale.inventory.Reservations.Request;
@@ -71,7 +72,10 @@ class ReservationTest {
     }
 
     Counts counts() {
-        return jdbc.sql("SELECT initial, available, held, sold, version FROM stock WHERE store_id = ? AND product_id = ?")
+        return jdbc.sql("""
+                        SELECT initial, available, held, sold, version FROM stock
+                        WHERE store_id = ? AND product_id = ?
+                        """)
                 .params(product.storeId(), product.productId()).query(Counts.class).single();
     }
 
@@ -225,7 +229,8 @@ class ReservationTest {
         assertThat(reservations.confirm(stillOpen, "o1")).isEqualTo(Outcome.DONE);
         assertThat(events("inventory.reservations.v1")).hasSize(231)
                 .allSatisfy(event -> assertThat(event).containsAnyOf("expired", "ReservationConfirmed"));
-        assertThat(Contracts.problems("reservation-released", events("inventory.reservations.v1").getFirst())).isEmpty();
+        assertThat(Contracts.problems("reservation-released", events("inventory.reservations.v1").getFirst()))
+                .isEmpty();
     }
 
     /** A paid order may take expired units back, so confirm can win even after expiry. Release never can. */
@@ -266,7 +271,8 @@ class ReservationTest {
     }
 
     ApiClient.Response startCheckout(Object id, String user) {
-        return api.post("/internal/reservations/" + id + "/checkout", "", "Authorization", "Bearer " + tokens.issue(user));
+        return api.post("/internal/reservations/" + id + "/checkout", "",
+                "Authorization", "Bearer " + tokens.issue(user));
     }
 
     Instant expiresAt(UUID id) {

@@ -1,6 +1,7 @@
 package com.flashsale.inventory;
 
 import com.flashsale.common.BusyException;
+import com.flashsale.common.ProductKey;
 import com.flashsale.common.RedisGuard;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Tags;

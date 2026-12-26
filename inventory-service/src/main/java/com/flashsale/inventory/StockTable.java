@@ -1,7 +1,6 @@
 package com.flashsale.inventory;
 
-import com.flashsale.common.Outbox;
-import com.flashsale.common.Topics;
+import com.flashsale.common.ProductKey;
 import java.util.Optional;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
@@ -18,17 +17,11 @@ class StockTable {
     record Counts(int initial, int available, int held, int sold, long version) {
     }
 
-    private record StockChanged(String storeId, String productId, int initial, int available, int held, int sold,
-                                long version, String reason) {
-    }
-
     private final JdbcClient jdbc;
-    private final Outbox outbox;
     private final SoldOut soldOut;
 
-    StockTable(JdbcClient jdbc, Outbox outbox, SoldOut soldOut) {
+    StockTable(JdbcClient jdbc, SoldOut soldOut) {
         this.jdbc = jdbc;
-        this.outbox = outbox;
         this.soldOut = soldOut;
     }
 
@@ -86,11 +79,6 @@ class StockTable {
                 .param("storeId", product.storeId())
                 .param("productId", product.productId())
                 .query(Integer.class).optional().isPresent();
-    }
-
-    void announce(ProductKey product, Counts now, String reason) {
-        outbox.add(Topics.STOCK, product.eventKey(), "StockChanged", 1, new StockChanged(product.storeId(), product.productId(),
-                now.initial(), now.available(), now.held(), now.sold(), now.version(), reason));
     }
 
     private Optional<Counts> change(String sql, ProductKey product, int units) {

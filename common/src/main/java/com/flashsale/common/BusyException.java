@@ -23,7 +23,8 @@ public class BusyException extends ApiException {
     }
 
     public static BusyException waitingRoom(long position, long retryAfterSeconds) {
-        return new BusyException("waiting_room", "Many people want this. Your place is kept, so try again after the given time",
+        return new BusyException("waiting_room",
+                "Many people want this. Your place is kept, so try again after the given time",
                 retryAfterSeconds, position);
     }
 

@@ -7,6 +7,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import com.flashsale.common.ApiException;
+import com.flashsale.common.ProductKey;
 import com.flashsale.inventory.Reservations.Held;
 import com.flashsale.inventory.Reservations.Request;
 import java.time.Duration;
@@ -26,7 +27,8 @@ class ReservationQueueTest {
 
     ReservationQueue queue(int maxWaiting) {
         return new ReservationQueue(reservations,
-                new ReservationProperties(Duration.ofMinutes(1), Duration.ofMinutes(1), 200, maxWaiting, 4, Duration.ofSeconds(1)));
+                new ReservationProperties(Duration.ofMinutes(1), Duration.ofMinutes(1), 200, maxWaiting, 4,
+                        Duration.ofSeconds(1)));
     }
 
     @Test

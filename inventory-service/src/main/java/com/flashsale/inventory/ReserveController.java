@@ -1,6 +1,7 @@
 package com.flashsale.inventory;
 
 import com.flashsale.common.ApiException;
+import com.flashsale.common.ProductKey;
 import com.flashsale.common.ValidId;
 import com.flashsale.inventory.Reservations.Request;
 import io.micrometer.core.instrument.Metrics;

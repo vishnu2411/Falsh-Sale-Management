@@ -64,7 +64,8 @@ class NotificationApplicationTest {
     void tellsEachCustomerOnceHoweverOftenTheEventArrives() throws Exception {
         var confirmed = event("OrderConfirmed", "order-confirmed", "o1-" + user, "");
         send(confirmed, confirmed, "not json", confirmed,
-                event("OrderCancelled", "order-cancelled", "o2-" + user, ",\"reason\":\"payment_timed_out\",\"refunded\":false"),
+                event("OrderCancelled", "order-cancelled", "o2-" + user,
+                        ",\"reason\":\"payment_timed_out\",\"refunded\":false"),
                 event("OrderCancelled", "order-cancelled", "o2-" + user,
                         ",\"reason\":\"out_of_stock_after_payment\",\"refunded\":true"));
 
@@ -105,7 +106,8 @@ class NotificationApplicationTest {
         assertThat(api.post("/actuator/deadletters/discard", "").body().path("discarded").asInt()).isPositive();
         assertThat(aside(api)).isEmpty();
         // The copies went only to this service, not to the topic that others read too.
-        assertThat(KafkaTestContainer.read(broker, Topics.ORDERS)).filteredOn(message -> user.equals(message.key())).hasSize(2);
+        assertThat(KafkaTestContainer.read(broker, Topics.ORDERS))
+                .filteredOn(message -> user.equals(message.key())).hasSize(2);
         assertThat(api.post("/actuator/deadletters/other", "").status()).isBetween(400, 499);
     }
 

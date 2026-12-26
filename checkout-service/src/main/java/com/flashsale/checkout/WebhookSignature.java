@@ -16,7 +16,9 @@ import org.springframework.stereotype.Component;
 @Component
 class WebhookSignature {
 
-    private static final Pattern HEADER = Pattern.compile("t=(\\d{1,12}),\\s*v1=([0-9a-fA-F]{64})");
+    static final String HEADER = "X-Signature";
+    private static final String ALGORITHM = "HmacSHA256";
+    private static final Pattern FORMAT = Pattern.compile("t=(\\d{1,12}),\\s*v1=([0-9a-fA-F]{64})");
 
     private final PaymentProperties properties;
     private final Clock clock;
@@ -28,7 +30,7 @@ class WebhookSignature {
 
     /** Takes the bytes exactly as received. Parsing and rewriting the JSON could change them. */
     void check(String header, byte[] body) {
-        var match = HEADER.matcher(header == null ? "" : header.trim());
+        var match = FORMAT.matcher(header == null ? "" : header.trim());
         if (!match.matches()) {
             throw invalid();
         }
@@ -53,8 +55,8 @@ class WebhookSignature {
     private byte[] sign(String timestamp, byte[] body) {
         try {
             // A Mac is not safe to share between threads, so each check makes its own.
-            var mac = Mac.getInstance("HmacSHA256");
-            mac.init(new SecretKeySpec(properties.webhookSecret().getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
+            var mac = Mac.getInstance(ALGORITHM);
+            mac.init(new SecretKeySpec(properties.webhookSecret().getBytes(StandardCharsets.UTF_8), ALGORITHM));
             mac.update((timestamp + ".").getBytes(StandardCharsets.UTF_8));
             return mac.doFinal(body);
         } catch (GeneralSecurityException e) {

@@ -60,7 +60,8 @@ class PaymentsEndToEndTest {
             var answer = message.value()
                     .replace("ConfirmReservation", refuse ? "ReservationConfirmRejected" : "ReservationConfirmed")
                     .replace("\"qty\"", refuse ? "\"reason\": \"expired\", \"qty\"" : "\"qty\"");
-            assertThat(Contracts.problems(refuse ? "reservation-confirm-rejected" : "reservation-confirmed", answer)).isEmpty();
+            assertThat(Contracts.problems(refuse ? "reservation-confirm-rejected" : "reservation-confirmed",
+                    answer)).isEmpty();
             kafka.send(Topics.RESERVATIONS, message.key(), answer);
             kafka.send(Topics.RESERVATIONS, message.key(), answer);
         }

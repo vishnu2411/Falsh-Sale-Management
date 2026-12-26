@@ -37,6 +37,8 @@ JSON fields are snake_case. Verify the webhook signature against the raw request
 
 - Java 25, Spring Boot 4.2, Spring MVC with virtual threads, Maven multi-module.
 - Spring JDBC with explicit SQL, not JPA. Stock updates and locks must be visible in the code.
+- One job per class. Controllers only translate HTTP. Rules are in classes such as `Orders` and `Reservations`, SQL in `...Table` and `ProductView`, and event payloads in `...Events`.
+- `checkstyle.xml` holds the code style. `mvn verify` fails when a file does not follow it.
 - Flyway for every schema change. Never edit a migration that has been merged.
 - Test races against real PostgreSQL and Kafka with Testcontainers, not in-memory fakes.
 - Comments explain why, especially around locking and retries.
@@ -51,7 +53,8 @@ Java 25 and Docker are required. Tests start their own PostgreSQL, Kafka and Red
 
 | Command | Does |
 | --- | --- |
-| `mvn verify` | Builds everything and runs all tests |
+| `mvn verify` | Builds everything, runs all tests and checks the code style |
+| `mvn checkstyle:check@code-style` | Checks only the code style, in seconds |
 | `mvn -pl common,test-support,inventory-service verify` | One service and what it needs |
 | `npx @redocly/cli@2 lint contracts/openapi.yaml` | Checks the API file |
 | `scripts/make-env.sh` | Writes `.env` with random secrets, or adds new ones to an existing file. Never changes a value |
@@ -71,13 +74,13 @@ Load test for one popular product only: `load/hot-product.js`, with its command 
 | --- | --- |
 | `contracts/` | OpenAPI file and event schemas. Change these before the code |
 | `ops-service/` | Restock suggestions, and the read-only MCP tools at `/mcp` for AI apps. No database |
-| `common/` | Error bodies, correlation IDs, tokens, per-user limits, Redis guard, outbox and relay, topics, event failures. No business rules |
+| `common/` | Error bodies, correlation IDs, tokens, per-user limits, Redis guard, outbox and relay, topics, event names and keys, event failures. No business rules |
 | `catalog-service/`, `inventory-service/`, `checkout-service/`, `notification-worker/` | One module per service |
 | `test-support/` | HTTP client, PostgreSQL, Kafka and Redis containers, and schema checks for tests |
 | `load/` | k6 load tests |
 | `deploy/`, `scripts/` | Edge proxy, home page (`deploy/site`), database creation, monitoring, deployment, smoke test, load test |
 
-The dashboard and alerts use metric names, so rename a metric in both places. `ops-service` also queries metrics and matches log messages by their text, so check `Investigator.java` when changing either. `deploy/Caddyfile` lists every public path. A new endpoint is unreachable until it is added there.
+The dashboard and alerts use metric names, so rename a metric in both places. `ops-service` also queries metrics and matches log messages by their text, so check its `...Check.java` classes, `HealthCheck.java`, `LogSearch.java` and `PromQl.java` when changing either. `deploy/Caddyfile` lists every public path. A new endpoint is unreachable until it is added there.
 
 ## Skills
 

@@ -55,6 +55,7 @@ class FakeMonitoring {
     }
 
     static String json(String level, String message, String correlationId) {
-        return JSON.writeValueAsString(Map.of("message", message, "log", Map.of("level", level), "correlation_id", correlationId));
+        return JSON.writeValueAsString(Map.of("message", message, "log", Map.of("level", level),
+                "correlation_id", correlationId));
     }
 }

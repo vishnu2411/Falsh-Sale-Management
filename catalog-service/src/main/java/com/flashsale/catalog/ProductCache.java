@@ -4,7 +4,6 @@ import com.flashsale.common.RedisGuard;
 import java.time.Duration;
 import java.util.Arrays;
 import java.util.Collection;
-import java.util.List;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.RedisScript;
 import org.springframework.stereotype.Component;
@@ -67,7 +66,8 @@ class ProductCache {
     void save(String storeId, String change, String list) {
         if (change != null) {
             guard.call(() -> {
-                redis.opsForValue().set(listKey(storeId), change + " " + System.currentTimeMillis() + " " + list, KEPT_FOR);
+                redis.opsForValue().set(listKey(storeId), change + " " + System.currentTimeMillis() + " " + list,
+                        KEPT_FOR);
                 return true;
             }, false);
         }

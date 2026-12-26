@@ -266,3 +266,15 @@ Performance statements here are expectations unless they link to a measurement.
 **Instead of:** Stopping parts politely, or trusting logs and metrics.
 **Why:** A kill leaves no time to tidy up, like a real crash. Metrics can miss what was lost, but a comparison of all databases cannot.
 **We give up:** Slow networks and full disks are not tested.
+
+## 39. Rules, SQL and events in separate classes
+
+**Instead of:** One class for each subject that holds all three, as in the first eight phases.
+**Why:** The rules of an order or a reservation can now be read without the SQL around them. Each table has one class with every statement that touches it, so locks are easy to review.
+**We give up:** Following one request means opening more files.
+
+## 40. The build checks the code style
+
+**Instead of:** Relying on reviews, or a formatter that rewrites every file.
+**Why:** `mvn verify` refuses long lines, unused imports, unclear names and methods that are too long or have too many branches. The rules are few and in `checkstyle.xml`.
+**We give up:** A few seconds for each build. Checkstyle does not judge the design.

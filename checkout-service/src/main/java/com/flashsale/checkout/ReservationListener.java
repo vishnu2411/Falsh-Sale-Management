@@ -2,6 +2,7 @@ package com.flashsale.checkout;
 
 import com.flashsale.common.CorrelationId;
 import com.flashsale.common.EventReader;
+import com.flashsale.common.EventTypes;
 import com.flashsale.common.Topics;
 import java.util.UUID;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
@@ -33,8 +34,10 @@ class ReservationListener {
         var event = events.read(message);
         try (var ignored = CorrelationId.use(event.correlationId())) {
             switch (event.type()) {
-                case "ReservationConfirmed" -> orders.stockSold(events.data(event, 1, Answer.class).orderId());
-                case "ReservationConfirmRejected" -> orders.stockGone(events.data(event, 1, Answer.class).orderId());
+                case EventTypes.RESERVATION_CONFIRMED ->
+                        orders.stockSold(events.data(event, 1, Answer.class).orderId());
+                case EventTypes.RESERVATION_CONFIRM_REJECTED ->
+                        orders.stockGone(events.data(event, 1, Answer.class).orderId());
                 // ReservationReleased needs no reaction: the order that asked for it is already cancelled.
                 default -> { }
             }

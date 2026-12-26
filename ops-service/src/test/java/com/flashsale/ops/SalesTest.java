@@ -2,7 +2,8 @@ package com.flashsale.ops;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.flashsale.ops.Sales.Product;
+import com.flashsale.common.ProductKey;
+import com.flashsale.ops.Sales.Change;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -16,7 +17,7 @@ class SalesTest {
 
     /** @param minute after eight o'clock */
     void event(String product, double minute, int available, int sold, boolean seeded) {
-        sales.changed(new Product("s1", product), available, sold, ++version, seeded, at(minute));
+        sales.changed(new Change(new ProductKey("s1", product), available, sold, ++version, seeded, at(minute)));
     }
 
     static Instant at(double minute) {
@@ -63,11 +64,11 @@ class SalesTest {
 
     @Test
     void repeatedAndLateEventsChangeNothing() {
-        var milk = new Product("s1", "milk");
+        var milk = new ProductKey("s1", "milk");
         for (int i = 0; i < 2; i++) {
-            sales.changed(milk, 10, 0, 1, true, at(0));
-            sales.changed(milk, 0, 10, 3, false, at(2));
-            sales.changed(milk, 5, 5, 2, false, at(1));
+            sales.changed(new Change(milk, 10, 0, 1, true, at(0)));
+            sales.changed(new Change(milk, 0, 10, 3, false, at(2)));
+            sales.changed(new Change(milk, 5, 5, 2, false, at(1)));
         }
         assertThat(sales.speeds(at(3))).singleElement().satisfies(speed -> {
             assertThat(speed.sold()).isEqualTo(10);
